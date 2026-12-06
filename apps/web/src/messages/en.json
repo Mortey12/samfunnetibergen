@@ -971,7 +971,9 @@
       "clearDay": "Clear day",
       "suggestedHere": "Suggested here",
       "alsoWants": "Also wants: {days}",
-      "requested": "Asks for the shift"
+      "requested": "Asks for the shift",
+      "trainingProgress": "Training {kind}: {done}/{required}",
+      "readyToApprove": "ready to approve"
     },
     "warnings": {
       "prerequisite_overridden": "Course overridden",
@@ -1045,13 +1047,35 @@
       "cancel": "Cancel"
     },
     "qualifications": {
-      "open": "Qualifications",
-      "title": "Qualifications for {name}",
+      "open": "Edit",
       "intro": "Applies to this bar. Gives no verv or penguin points. A qualification given in Skjenkegruppen is changed there.",
       "none": "None",
       "in_training": "Training",
       "approved": "Approved",
-      "close": "Close"
+      "close": "Close",
+      "openFor": "Edit {name}",
+      "heading": "Qualifications"
+    },
+    "weekPanel": {
+      "heading": "This week",
+      "off": "Week off (agreed)",
+      "note": "Note for the week",
+      "saveNote": "Save note"
+    },
+    "move": {
+      "banner": "Moving {name}. Pick a free place, or “Swap” with someone else.",
+      "cancel": "Cancel",
+      "here": "Move {name} here",
+      "swap": "Swap",
+      "start": "Move {name}"
+    },
+    "times": {
+      "open": "Times for {name}",
+      "from": "From",
+      "to": "To",
+      "save": "Save",
+      "whole": "Whole shift",
+      "cancel": "Cancel"
     }
   }
 }

@@ -8,6 +8,7 @@ import {
   isoWeekNumber,
   mergeCourseWarnings,
   needsTrainingShift,
+  osloInstant,
   otherOptions,
   otherWantDays,
   parseWeek,
@@ -15,6 +16,7 @@ import {
   rankByDay,
   rankPool,
   summarize,
+  timeOnShift,
   trainingRoles,
   weekCsv,
   weekStart,
@@ -98,6 +100,7 @@ function member(name: string, patch: Partial<PoolMember> = {}): PoolMember {
     week_note: null,
     trial: null,
     trains: [],
+    training: [],
     missing_courses: [],
     ...patch,
   }
@@ -589,6 +592,20 @@ describe("mergeCourseWarnings", () => {
     ])
     expect(merged[0].data.course_ids).toEqual([1, 2])
     expect(mergeCourseWarnings([alone])).toEqual([alone])
+  })
+})
+
+describe("clock times on a shift", () => {
+  it("turns Oslo time into an instant, in winter and summer", () => {
+    expect(osloInstant("2027-01-15", "20:00")).toBe("2027-01-15T19:00:00.000Z")
+    expect(osloInstant("2027-06-15", "20:00")).toBe("2027-06-15T18:00:00.000Z")
+  })
+
+  it("puts a time before the start after midnight", () => {
+    const evening = { starts_at: "2027-01-15T19:00:00Z" }
+    expect(timeOnShift(evening, "21:00")).toBe("2027-01-15T20:00:00.000Z")
+    expect(timeOnShift(evening, "01:00")).toBe("2027-01-16T00:00:00.000Z")
+    expect(timeOnShift(evening, "")).toBeNull()
   })
 })
 

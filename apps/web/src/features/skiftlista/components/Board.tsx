@@ -1,11 +1,12 @@
 "use client"
 
-import { X } from "lucide-react"
+import { ArrowLeftRight, Clock, X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -25,12 +26,15 @@ import { cn } from "@/lib/utils"
 import {
   acceptSuggestions,
   copyPreviousWeek,
+  movePlacement,
   placeVolunteer,
   rememberBar,
   removePlacement,
   removeQualification,
+  setPlacementTimes,
   setQualification,
   setTakesTrainees,
+  setVolunteerWeek,
   setWeekState,
 } from "../actions/board"
 import {
@@ -50,6 +54,7 @@ import {
   rankByDay,
   rankPool,
   summarize,
+  timeOnShift,
   trainingRoles,
   weekCsv,
 } from "../domain/board"
@@ -113,6 +118,13 @@ export function Board({
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   // The person whose qualifications are being changed.
   const [qualifying, setQualifying] = useState<number | null>(null)
+  // Someone being moved to another place.
+  const [moving, setMoving] = useState<{
+    placementId: number
+    name: string
+  } | null>(null)
+  // The placement whose arrive and leave times are being set.
+  const [timing, setTiming] = useState<number | null>(null)
   const [filters, setFilters] = useState<PoolFilter[]>([])
   const [search, setSearch] = useState("")
   const [pending, startTransition] = useTransition()
@@ -234,6 +246,8 @@ export function Board({
         if (!keepSelected) {
           setSelected(null)
           setChosen(null)
+          setMoving(null)
+          setTiming(null)
         }
       } else if (answer.code === "confirmation_required" && confirmAs) {
         setConfirm({
@@ -259,6 +273,28 @@ export function Board({
       {
         name: members.get(volunteerId)?.name ?? "",
         confirm: () => placeOn(placeId, volunteerId, true),
+      },
+    )
+  }
+
+  function moveTo(placeId: number, exchange: boolean, override = false) {
+    if (!moving) return
+    const current = moving
+    run(
+      () =>
+        movePlacement({
+          placementId: current.placementId,
+          placeId,
+          exchange,
+          override,
+          version: week.version,
+        }),
+      {
+        name: current.name,
+        confirm: () => {
+          setMoving(current)
+          moveTo(placeId, exchange, true)
+        },
       },
     )
   }
@@ -400,6 +436,20 @@ export function Board({
                 })}
               </span>
             )}
+            {member.training.map(progress => (
+              <span
+                key={progress.place_kind}
+                className="text-xs text-foreground-muted"
+              >
+                {t("pool.trainingProgress", {
+                  kind: t(`kinds.${progress.place_kind}`),
+                  // Past the number needed, "klar for godkjenning" says the rest.
+                  done: Math.min(progress.done, progress.required),
+                  required: progress.required,
+                })}
+                {progress.ready && ` · ${t("pool.readyToApprove")}`}
+              </span>
+            ))}
             {member.week_note && (
               <span className="text-xs italic text-foreground-muted">
                 «{member.week_note}»
@@ -441,7 +491,7 @@ export function Board({
         <button
           type="button"
           disabled={pending}
-          aria-label={t("qualifications.title", { name: member.name })}
+          aria-label={t("qualifications.openFor", { name: member.name })}
           onClick={() => setQualifying(member.volunteer_id)}
           className="mt-1 text-xs text-foreground-muted underline underline-offset-2 hover:text-foreground"
         >
@@ -591,6 +641,16 @@ export function Board({
           </AlertDescription>
         </Alert>
       )}
+      {moving && (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <p>{t("move.banner", { name: moving.name })}</p>
+            <Button onClick={() => setMoving(null)} size="sm" variant="neutral">
+              {t("move.cancel")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       {failure && !qualifyingMember && (
         <Alert variant="destructive">
           <AlertDescription>
@@ -616,6 +676,18 @@ export function Board({
           error={errorText}
           member={qualifyingMember}
           onClose={() => setQualifying(null)}
+          onWeek={patch =>
+            run(
+              () =>
+                setVolunteerWeek({
+                  volunteerId: qualifyingMember.volunteer_id,
+                  week: week.week_start,
+                  ...patch,
+                }),
+              undefined,
+              true,
+            )
+          }
           onChange={(kind, status) =>
             run(
               () =>
@@ -725,24 +797,96 @@ export function Board({
                                   <span className="text-xs uppercase tracking-widest text-foreground-muted">
                                     {t(`kinds.${place.place_kind}`)}
                                   </span>
-                                  <button
-                                    type="button"
-                                    aria-label={t("actions.remove", {
-                                      name: p.name,
-                                    })}
-                                    disabled={pending}
-                                    onClick={() =>
-                                      run(() =>
-                                        removePlacement({
-                                          placementId: p.placement_id,
-                                          version: week.version,
-                                        }),
-                                      )
-                                    }
-                                    className="focus-brutal rounded-base -my-1 p-1 text-foreground-muted hover:text-foreground"
-                                  >
-                                    <X aria-hidden="true" className="size-4" />
-                                  </button>
+                                  <span className="flex items-center">
+                                    {moving &&
+                                    moving.placementId !== p.placement_id ? (
+                                      <button
+                                        type="button"
+                                        disabled={pending}
+                                        onClick={() =>
+                                          moveTo(place.place_id, true)
+                                        }
+                                        className="focus-brutal rounded-base px-1 text-xs underline underline-offset-2"
+                                      >
+                                        {t("move.swap")}
+                                      </button>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          aria-label={t("move.start", {
+                                            name: p.name,
+                                          })}
+                                          aria-pressed={
+                                            moving?.placementId ===
+                                            p.placement_id
+                                          }
+                                          disabled={pending}
+                                          onClick={() =>
+                                            setMoving(
+                                              moving?.placementId ===
+                                                p.placement_id
+                                                ? null
+                                                : {
+                                                    placementId: p.placement_id,
+                                                    name: p.name,
+                                                  },
+                                            )
+                                          }
+                                          className="focus-brutal rounded-base -my-1 p-1 text-foreground-muted hover:text-foreground"
+                                        >
+                                          <ArrowLeftRight
+                                            aria-hidden="true"
+                                            className="size-4"
+                                          />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          aria-label={t("times.open", {
+                                            name: p.name,
+                                          })}
+                                          aria-pressed={
+                                            timing === p.placement_id
+                                          }
+                                          disabled={pending}
+                                          onClick={() =>
+                                            setTiming(
+                                              timing === p.placement_id
+                                                ? null
+                                                : p.placement_id,
+                                            )
+                                          }
+                                          className="focus-brutal rounded-base -my-1 p-1 text-foreground-muted hover:text-foreground"
+                                        >
+                                          <Clock
+                                            aria-hidden="true"
+                                            className="size-4"
+                                          />
+                                        </button>
+                                      </>
+                                    )}
+                                    <button
+                                      type="button"
+                                      aria-label={t("actions.remove", {
+                                        name: p.name,
+                                      })}
+                                      disabled={pending}
+                                      onClick={() =>
+                                        run(() =>
+                                          removePlacement({
+                                            placementId: p.placement_id,
+                                            version: week.version,
+                                          }),
+                                        )
+                                      }
+                                      className="focus-brutal rounded-base -my-1 p-1 text-foreground-muted hover:text-foreground"
+                                    >
+                                      <X
+                                        aria-hidden="true"
+                                        className="size-4"
+                                      />
+                                    </button>
+                                  </span>
                                 </div>
                                 <div className="flex min-w-0 flex-col items-start gap-1">
                                   <span
@@ -750,6 +894,44 @@ export function Board({
                                   >
                                     {p.name}
                                   </span>
+                                  {(p.arrives_at || p.leaves_at) && (
+                                    <span className="text-xs text-foreground-muted">
+                                      {osloTime(
+                                        p.arrives_at ?? shift.starts_at,
+                                      )}
+                                      –{osloTime(p.leaves_at ?? shift.ends_at)}
+                                    </span>
+                                  )}
+                                  {timing === p.placement_id && (
+                                    <PlacementTimes
+                                      disabled={pending}
+                                      ends={osloTime(shift.ends_at)}
+                                      from={osloTime(
+                                        p.arrives_at ?? shift.starts_at,
+                                      )}
+                                      starts={osloTime(shift.starts_at)}
+                                      to={osloTime(
+                                        p.leaves_at ?? shift.ends_at,
+                                      )}
+                                      onCancel={() => setTiming(null)}
+                                      onSave={(from, to) =>
+                                        run(() =>
+                                          setPlacementTimes({
+                                            placementId: p.placement_id,
+                                            arrivesAt:
+                                              from === osloTime(shift.starts_at)
+                                                ? null
+                                                : timeOnShift(shift, from),
+                                            leavesAt:
+                                              to === osloTime(shift.ends_at)
+                                                ? null
+                                                : timeOnShift(shift, to),
+                                            version: week.version,
+                                          }),
+                                        )
+                                      }
+                                    />
+                                  )}
                                   {trainingRoles(shift, members).has(
                                     p.placement_id,
                                   ) && (
@@ -807,14 +989,16 @@ export function Board({
                                 )}
                                 disabled={pending}
                                 onClick={() =>
-                                  chosenMember
-                                    ? placeOn(
-                                        place.place_id,
-                                        chosenMember.volunteer_id,
-                                      )
-                                    : setSelected(
-                                        isSelected ? null : { place, shift },
-                                      )
+                                  moving
+                                    ? moveTo(place.place_id, false)
+                                    : chosenMember
+                                      ? placeOn(
+                                          place.place_id,
+                                          chosenMember.volunteer_id,
+                                        )
+                                      : setSelected(
+                                          isSelected ? null : { place, shift },
+                                        )
                                 }
                                 className={cn(
                                   "focus-brutal flex flex-col items-start rounded-base border-2 border-dashed px-2 py-1 text-left text-sm",
@@ -869,6 +1053,8 @@ export function Board({
                                       </span>
                                     ))}
                                   </>
+                                ) : moving ? (
+                                  t("move.here", { name: moving.name })
                                 ) : isSelected ? (
                                   t("board.choose")
                                 ) : suggestion ? (
@@ -1212,6 +1398,7 @@ function QualificationsDialog({
   member,
   disabled,
   error,
+  onWeek,
   onChange,
   onClose,
 }: {
@@ -1219,6 +1406,7 @@ function QualificationsDialog({
   disabled: boolean
   // What went wrong with the last change, shown in the dialog.
   error: string | null
+  onWeek: (patch: { off?: boolean; note?: string | null }) => void
   onChange: (
     kind: (typeof QUALIFICATION_KINDS)[number],
     status: QualificationChoice,
@@ -1227,6 +1415,8 @@ function QualificationsDialog({
 }) {
   const t = useTranslations("Skiftlista")
   const ref = useModal(onClose)
+  const [note, setNote] = useState(member.week_note ?? "")
+  const noteId = useId()
   return (
     <dialog
       aria-labelledby="qualifications-title"
@@ -1235,8 +1425,9 @@ function QualificationsDialog({
     >
       <div className="flex flex-col gap-4 p-6">
         <h2 id="qualifications-title" className="font-heading text-xl">
-          {t("qualifications.title", { name: member.name })}
+          {member.name}
         </h2>
+        <h3 className="font-heading">{t("qualifications.heading")}</h3>
         <p className="text-sm text-foreground-muted">
           {t("qualifications.intro")}
         </p>
@@ -1266,6 +1457,37 @@ function QualificationsDialog({
             />
           </div>
         ))}
+        <h3 className="font-heading">{t("weekPanel.heading")}</h3>
+        <label className="flex items-center gap-2">
+          <input
+            checked={member.week_off}
+            className="size-4 accent-primary"
+            disabled={disabled}
+            onChange={event => onWeek({ off: event.target.checked })}
+            type="checkbox"
+          />
+          {t("weekPanel.off")}
+        </label>
+        <label className="flex flex-col gap-1" htmlFor={noteId}>
+          <span className="text-sm">{t("weekPanel.note")}</span>
+          <Textarea
+            id={noteId}
+            maxLength={500}
+            onChange={event => setNote(event.target.value)}
+            rows={2}
+            value={note}
+          />
+        </label>
+        <div className="flex justify-end">
+          <Button
+            disabled={disabled || note === (member.week_note ?? "")}
+            onClick={() => onWeek({ note: note.trim() === "" ? null : note })}
+            size="sm"
+            variant="neutral"
+          >
+            {t("weekPanel.saveNote")}
+          </Button>
+        </div>
         <div className="flex justify-end">
           <Button onClick={onClose} size="sm" variant="neutral">
             {t("qualifications.close")}
@@ -1273,6 +1495,80 @@ function QualificationsDialog({
         </div>
       </div>
     </dialog>
+  )
+}
+
+/** Arrive and leave times for one person on a shift, for sharing a place. */
+function PlacementTimes({
+  from,
+  to,
+  starts,
+  ends,
+  disabled,
+  onSave,
+  onCancel,
+}: {
+  from: string
+  to: string
+  starts: string
+  ends: string
+  disabled: boolean
+  onSave: (from: string, to: string) => void
+  onCancel: () => void
+}) {
+  const t = useTranslations("Skiftlista.times")
+  const [arrives, setArrives] = useState(from)
+  const [leaves, setLeaves] = useState(to)
+  const id = useId()
+  return (
+    <div className="flex w-full flex-col gap-2 rounded-base border border-border p-2">
+      <label
+        className="flex items-center justify-between gap-2 text-xs"
+        htmlFor={`${id}-from`}
+      >
+        {t("from")}
+        <Input
+          id={`${id}-from`}
+          className="w-24"
+          onChange={event => setArrives(event.target.value)}
+          type="time"
+          value={arrives}
+        />
+      </label>
+      <label
+        className="flex items-center justify-between gap-2 text-xs"
+        htmlFor={`${id}-to`}
+      >
+        {t("to")}
+        <Input
+          id={`${id}-to`}
+          className="w-24"
+          onChange={event => setLeaves(event.target.value)}
+          type="time"
+          value={leaves}
+        />
+      </label>
+      <div className="flex flex-wrap gap-1">
+        <Button
+          disabled={disabled}
+          onClick={() => onSave(arrives, leaves)}
+          size="sm"
+        >
+          {t("save")}
+        </Button>
+        <Button
+          disabled={disabled}
+          onClick={() => onSave(starts, ends)}
+          size="sm"
+          variant="neutral"
+        >
+          {t("whole")}
+        </Button>
+        <Button onClick={onCancel} size="sm" variant="neutral">
+          {t("cancel")}
+        </Button>
+      </div>
+    </div>
   )
 }
 

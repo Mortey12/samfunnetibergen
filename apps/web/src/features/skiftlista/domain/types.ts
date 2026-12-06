@@ -101,6 +101,17 @@ export const poolMemberSchema = z.object({
   // Place kinds they take training shifts for: skiftleder (training
   // skiftledere), skjenker or kokk (training new members).
   trains: z.array(placeKindSchema).default([]),
+  // Finished shifts since training started, per place kind in training.
+  training: z
+    .array(
+      z.object({
+        place_kind: placeKindSchema,
+        done: z.number(),
+        required: z.number(),
+        ready: z.boolean(),
+      }),
+    )
+    .default([]),
   // Required courses with no valid completion this week.
   missing_courses: z
     .array(

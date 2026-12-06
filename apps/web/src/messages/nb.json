@@ -968,7 +968,9 @@
       "clearDay": "Fjern dag",
       "suggestedHere": "Foreslått her",
       "alsoWants": "Vil også: {days}",
-      "requested": "Spør om skiftet"
+      "requested": "Spør om skiftet",
+      "trainingProgress": "Opplæring {kind}: {done}/{required}",
+      "readyToApprove": "klar for godkjenning"
     },
     "warnings": {
       "prerequisite_overridden": "Kurs overstyrt",
@@ -1042,13 +1044,35 @@
       "cancel": "Avbryt"
     },
     "qualifications": {
-      "open": "Kvalifikasjoner",
-      "title": "Kvalifikasjoner for {name}",
+      "open": "Endre",
       "intro": "Gjelder denne baren. Gir ikke verv eller pingvinpoeng. En kvalifikasjon gitt i Skjenkegruppen endres der.",
       "none": "Ingen",
       "in_training": "Opplæring",
       "approved": "Godkjent",
-      "close": "Lukk"
+      "close": "Lukk",
+      "openFor": "Endre {name}",
+      "heading": "Kvalifikasjoner"
+    },
+    "weekPanel": {
+      "heading": "Denne uka",
+      "off": "Fri denne uka (avtalt)",
+      "note": "Kommentar for uka",
+      "saveNote": "Lagre kommentar"
+    },
+    "move": {
+      "banner": "Flytter {name}. Velg en ledig plass, eller «Bytt» med en annen.",
+      "cancel": "Avbryt",
+      "here": "Flytt {name} hit",
+      "swap": "Bytt",
+      "start": "Flytt {name}"
+    },
+    "times": {
+      "open": "Tider for {name}",
+      "from": "Fra",
+      "to": "Til",
+      "save": "Lagre",
+      "whole": "Hele skiftet",
+      "cancel": "Avbryt"
     }
   }
 }

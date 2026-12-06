@@ -148,6 +148,70 @@ export async function setTakesTrainees(input: {
   )
 }
 
+/** Moves someone to another place, or swaps them with the one person there. */
+export async function movePlacement(input: {
+  placementId: number
+  placeId: number
+  exchange: boolean
+  override?: boolean
+  version: number
+}): Promise<ActionResult> {
+  if (!positive(input.placementId) || !positive(input.placeId)) return invalid()
+  return result(
+    await callShifts(`/placements/${input.placementId}/move`, null, {
+      method: "POST",
+      body: {
+        place_id: input.placeId,
+        exchange: input.exchange,
+        override: input.override ?? false,
+      },
+      version: input.version,
+    }),
+  )
+}
+
+/** Plans only part of the shift for someone. Null: from the start, or to the end. */
+export async function setPlacementTimes(input: {
+  placementId: number
+  arrivesAt: string | null
+  leavesAt: string | null
+  version: number
+}): Promise<ActionResult> {
+  if (!positive(input.placementId)) return invalid()
+  return result(
+    await callShifts(`/placements/${input.placementId}/times`, null, {
+      method: "PUT",
+      body: { arrives_at: input.arrivesAt, leaves_at: input.leavesAt },
+      version: input.version,
+    }),
+  )
+}
+
+/** A week off agreed with the volunteer, or a note for the week. */
+export async function setVolunteerWeek(input: {
+  volunteerId: number
+  week: string
+  off?: boolean
+  note?: string | null
+}): Promise<ActionResult> {
+  if (!positive(input.volunteerId) || !/^\d{4}-\d{2}-\d{2}$/.test(input.week)) {
+    return invalid()
+  }
+  const body: Record<string, unknown> = {}
+  if (input.off !== undefined) body.off = input.off
+  if (input.note !== undefined) body.note = input.note
+  return result(
+    await callShifts(
+      `/volunteers/${input.volunteerId}/weeks/${input.week}`,
+      null,
+      {
+        method: "PUT",
+        body,
+      },
+    ),
+  )
+}
+
 /**
  * Starts training or approves a qualification on the group, without a verv:
  * Personal keeps qualifications apart from verv and penguin points.

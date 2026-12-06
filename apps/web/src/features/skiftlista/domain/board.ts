@@ -395,6 +395,48 @@ export function otherWantDays(
   return [...new Set(days)].sort()
 }
 
+/** The instant of an Oslo wall-clock time on a day, as an ISO string. */
+export function osloInstant(day: string, hhmm: string): string {
+  const [y, m, d] = day.split("-").map(Number)
+  const [h, min] = hhmm.split(":").map(Number)
+  const guess = Date.UTC(y, m - 1, d, h, min)
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Oslo",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(guess))
+  const part = (type: string) =>
+    Number(parts.find(p => p.type === type)?.value ?? 0)
+  const shown = Date.UTC(
+    part("year"),
+    part("month") - 1,
+    part("day"),
+    part("hour"),
+    part("minute"),
+  )
+  return new Date(guess - (shown - guess)).toISOString()
+}
+
+/**
+ * A clock time on a shift as an instant: a time before the shift starts is
+ * after midnight, the next day. Not a time: null.
+ */
+export function timeOnShift(
+  shift: { starts_at: string },
+  hhmm: string,
+): string | null {
+  if (!/^\d{2}:\d{2}$/.test(hhmm)) return null
+  const day = osloDay(shift.starts_at)
+  return osloInstant(
+    hhmm < osloTime(shift.starts_at) ? addDays(day, 1) : day,
+    hhmm,
+  )
+}
+
 /** The best answer someone gave for any of the given shifts, or null. */
 export function dayAnswer(
   member: PoolMember,
