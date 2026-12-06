@@ -1,0 +1,265 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  buildGrid,
+  filterPool,
+  isoWeekNumber,
+  parseWeek,
+  summarize,
+  trainingRoles,
+  weekStart,
+} from "./board"
+import type { BoardShift, BoardWeek, PoolMember } from "./types"
+
+function shift(
+  id: number,
+  title: string,
+  startsAt: string,
+  holders: string[][],
+  warnings: BoardShift["warnings"] = [],
+): BoardShift {
+  return {
+    shift_id: id,
+    group_id: 7,
+    title,
+    venue: "Stjernesalen",
+    starts_at: startsAt,
+    ends_at: startsAt,
+    cancelled: false,
+    places: holders.map((names, i) => ({
+      place_id: id * 10 + i,
+      place_kind: i === 0 ? "skiftleder" : "skjenker",
+      position: i + 1,
+      placements: names.map((name, j) => ({
+        placement_id: id * 100 + i * 10 + j,
+        place_id: id * 10 + i,
+        volunteer_id: j,
+        name,
+        arrives_at: null,
+        leaves_at: null,
+        absent: name.endsWith("(syk)"),
+        absence_message: null,
+        wish: null,
+        warnings: [],
+      })),
+    })),
+    wish_counts: { want: 0, can: 0, cannot: 0, unanswered: 0 },
+    warnings,
+  }
+}
+
+const WEEK: BoardWeek = {
+  group_id: 7,
+  week_start: "2026-12-14",
+  state: "draft",
+  version: 3,
+  changed_after_publish_at: null,
+  shifts: [
+    shift(2, "Kveldsskift", "2026-12-14T15:30:00Z", [["Ronja F."], []]),
+    shift(1, "Dagskift", "2026-12-14T10:30:00Z", [["Clara S."], ["Tuva D."]]),
+    shift(
+      3,
+      "Dagskift",
+      "2026-12-15T10:30:00Z",
+      [["Quint N."], ["Eira H. (syk)"]],
+      [
+        {
+          code: "shift_uncovered",
+          severity: "problem",
+          data: { reason: "no_skiftleder" },
+        },
+      ],
+    ),
+  ],
+}
+
+function member(name: string, patch: Partial<PoolMember> = {}): PoolMember {
+  return {
+    volunteer_id: name.length,
+    name,
+    member_of: 7,
+    qualifications: { skjenker: "approved" },
+    shifts_this_week: 0,
+    shifts_this_month: 0,
+    answer_status: "done",
+    wishes: {},
+    week_off: false,
+    week_note: null,
+    trial: null,
+    trains: [],
+    ...patch,
+  }
+}
+
+describe("weeks", () => {
+  it("finds the Monday and the ISO week number", () => {
+    expect(weekStart("2026-12-17")).toBe("2026-12-14")
+    expect(weekStart("2026-12-14")).toBe("2026-12-14")
+    expect(isoWeekNumber("2026-12-14")).toBe(51)
+    expect(isoWeekNumber("2027-01-04")).toBe(1)
+    expect(isoWeekNumber("2026-12-28")).toBe(53)
+  })
+
+  it("reads the week from the search param, or uses this week", () => {
+    expect(parseWeek("2026-12-17", "2026-12-06")).toBe("2026-12-14")
+    expect(parseWeek("nonsense", "2026-12-06")).toBe("2026-11-30")
+    expect(parseWeek(undefined, "2026-12-06")).toBe("2026-11-30")
+  })
+})
+
+describe("buildGrid", () => {
+  it("puts shift titles in order of the time of day and leaves out an empty weekend", () => {
+    const grid = buildGrid(WEEK)
+    expect(grid.days).toEqual([
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+    ])
+    expect(grid.rows.map(r => r.title)).toEqual(["Dagskift", "Kveldsskift"])
+    expect(grid.rows[0].cells[1].map(s => s.shift_id)).toEqual([3])
+  })
+})
+
+describe("buildGrid rows by time", () => {
+  it("puts evening shifts in the evening row whatever they are called", () => {
+    const week: BoardWeek = {
+      ...WEEK,
+      shifts: [
+        shift(1, "Dagskift", "2026-12-14T10:30:00Z", [[]]),
+        shift(2, "Kveldsskift", "2026-12-14T15:30:00Z", [[]]),
+        shift(3, "Dagskift", "2026-12-15T10:30:00Z", [[]]),
+        shift(4, "Kveld med quiz", "2026-12-15T15:30:00Z", [[]]),
+        shift(5, "Kveldsskift", "2026-12-16T15:30:00Z", [[]]),
+      ],
+    }
+    const grid = buildGrid(week)
+    expect(grid.rows.map(r => r.title)).toEqual(["Dagskift", "Kveldsskift"])
+    expect(grid.rows[1].cells[1].map(s => s.shift_id)).toEqual([4])
+    // A day with only an evening shift has it in the evening row.
+    expect(grid.rows[0].cells[2]).toEqual([])
+    expect(grid.rows[1].cells[2].map(s => s.shift_id)).toEqual([5])
+  })
+
+  it("keeps start times within two hours in one row, like the pub at 19:30 and 20:30", () => {
+    const week: BoardWeek = {
+      ...WEEK,
+      shifts: [
+        shift(1, "Pub", "2026-12-17T18:30:00Z", [[]]),
+        shift(2, "Pub", "2026-12-18T19:30:00Z", [[]]),
+      ],
+    }
+    const grid = buildGrid(week)
+    expect(grid.rows).toHaveLength(1)
+    expect(grid.rows[0].title).toBe("Pub")
+  })
+})
+
+describe("summarize", () => {
+  it("counts problems, free places, answers and people on trial without a shift", () => {
+    const pool = [
+      member("Kari"),
+      member("Nora", {
+        answer_status: "not_answered",
+        trial: { ends_on: "2026-12-25", has_trial_shift: false },
+      }),
+    ]
+    const summary = summarize(WEEK, pool)
+    expect(summary.problems).toBe(1)
+    expect(summary.warnings).toBe(0)
+    // The empty skjenker place and the place whose holder is off sick.
+    expect(summary.free).toBe(2)
+    expect(summary.answered).toBe(1)
+    expect(summary.trialWithoutShift.map(m => m.name)).toEqual(["Nora"])
+  })
+})
+
+describe("filterPool", () => {
+  it("applies every chosen filter and the search", () => {
+    const pool = [
+      member("Kari", { shifts_this_week: 1 }),
+      member("Even", { qualifications: { skiftleder: "approved" } }),
+      member("Nora", {
+        trial: { ends_on: "2026-12-25", has_trial_shift: false },
+      }),
+    ]
+    expect(filterPool(pool, ["noShift"], "").map(m => m.name)).toEqual([
+      "Even",
+      "Nora",
+    ])
+    expect(
+      filterPool(pool, ["noShift", "skiftleder"], "").map(m => m.name),
+    ).toEqual(["Even"])
+    expect(filterPool(pool, ["trial"], "").map(m => m.name)).toEqual(["Nora"])
+    expect(filterPool(pool, [], "ev").map(m => m.name)).toEqual(["Even"])
+  })
+})
+
+describe("trainingRoles", () => {
+  it("marks the trainee and the skiftleder-trener on an ordinary place", () => {
+    const training = shift(9, "Kveldsskift", "2026-12-14T15:30:00Z", [
+      ["Kari"],
+      ["Even"],
+    ])
+    const kari = { ...training.places[0].placements[0], volunteer_id: 1 }
+    const even = { ...training.places[1].placements[0], volunteer_id: 2 }
+    training.places[0].placements = [kari]
+    training.places[1].placements = [even]
+    const pool = new Map([
+      [
+        kari.volunteer_id,
+        member("Kari", {
+          volunteer_id: kari.volunteer_id,
+          qualifications: { skiftleder: "in_training" },
+        }),
+      ],
+      [
+        even.volunteer_id,
+        member("Even", {
+          volunteer_id: even.volunteer_id,
+          qualifications: { skiftleder: "approved" },
+          trains: ["skiftleder", "skjenker"],
+        }),
+      ],
+    ])
+    const roles = trainingRoles(training, pool)
+    expect(roles.get(kari.placement_id)).toBe("trainee")
+    expect(roles.get(even.placement_id)).toBe("skiftlederTrainer")
+  })
+
+  it("marks whoever trains a new member, and nobody when no one does", () => {
+    const shiftWithNew = shift(8, "Dagskift", "2026-12-14T10:30:00Z", [
+      ["Even"],
+      ["Nora"],
+    ])
+    const even = { ...shiftWithNew.places[0].placements[0], volunteer_id: 3 }
+    const nora = { ...shiftWithNew.places[1].placements[0], volunteer_id: 4 }
+    shiftWithNew.places[0].placements = [even]
+    shiftWithNew.places[1].placements = [nora]
+    const pool = new Map([
+      [
+        even.volunteer_id,
+        member("Even", {
+          volunteer_id: even.volunteer_id,
+          trains: ["skjenker"],
+        }),
+      ],
+      [
+        nora.volunteer_id,
+        member("Nora", {
+          volunteer_id: nora.volunteer_id,
+          qualifications: { skjenker: "in_training" },
+        }),
+      ],
+    ])
+    expect(trainingRoles(shiftWithNew, pool).get(even.placement_id)).toBe(
+      "trainer",
+    )
+    pool.set(
+      even.volunteer_id,
+      member("Even", { volunteer_id: even.volunteer_id, trains: [] }),
+    )
+    expect(trainingRoles(shiftWithNew, pool).has(even.placement_id)).toBe(false)
+  })
+})

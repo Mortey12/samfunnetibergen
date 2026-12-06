@@ -861,5 +861,135 @@
     "floorPlan": "Floor plan for floor {floor}",
     "openingHours": "Opening hours",
     "closed": "Closed"
+  },
+  "Skiftlista": {
+    "metaTitle": "Shift list",
+    "notice": {
+      "loginTitle": "Log in to plan shifts.",
+      "loginBody": "The shift list is for admins and group admins. Log in with your app account in Kvarteret Personal and you will be sent back here.",
+      "loginButton": "Log in with Kvarteret Personal",
+      "forbiddenTitle": "You don't have access yet.",
+      "forbiddenBody": "Your account doesn't have admin or group admin access. Contact an admin in Kvarteret Personal.",
+      "noGroupsTitle": "No groups use the shift list yet.",
+      "noGroupsBody": "When one of your groups is set up in the shift list, you'll find its schedule here.",
+      "unavailableTitle": "The shift list is taking a break.",
+      "unavailableBody": "We can't load the schedule right now. Try again in a moment."
+    },
+    "header": {
+      "week": "Week {number}",
+      "answered": "{answered} of {total} have answered",
+      "previousWeek": "Previous week",
+      "nextWeek": "Next week",
+      "groups": "Groups",
+      "draft": "Draft: not visible in the app",
+      "published": "Published",
+      "changedAfterPublish": "Changed after publishing",
+      "draftNotice": "The week isn't published. Volunteers won't see their shifts in the app until you press “Publish week”."
+    },
+    "counters": {
+      "problems": "{count, plural, one {# problem} other {# problems}}",
+      "warnings": "{count, plural, one {# warning} other {# warnings}}",
+      "free": "{count} open",
+      "trialWithoutShift": "{count} on trial without a shift"
+    },
+    "actions": {
+      "copyPrevious": "Copy previous week",
+      "suggest": "Suggest",
+      "hideSuggestions": "Hide suggestions",
+      "acceptAll": "{count, plural, one {Accept # suggestion} other {Accept # suggestions}}",
+      "noSuggestions": "No suggestions: nobody who answered want or can fits the open places.",
+      "publish": "Publish week",
+      "unpublish": "Back to draft",
+      "remove": "Remove {name}",
+      "placeAnyway": "Place anyway",
+      "cancel": "Cancel",
+      "working": "Saving …"
+    },
+    "board": {
+      "free": "Open",
+      "absent": "Absent",
+      "choose": "Choose from the list",
+      "suggested": "Suggestion",
+      "answers": "{want} want · {can} can · {cannot} can't",
+      "cancelled": "Cancelled",
+      "noShifts": "No shifts this week.",
+      "selectPlace": "Choose {kind} on {shift}"
+    },
+    "kinds": {
+      "skiftleder": "Shift leader",
+      "skjenker": "Bartender",
+      "kokk": "Cook"
+    },
+    "wish": {
+      "want": "Want",
+      "can": "Can",
+      "cannot": "Can't",
+      "none": "No answer"
+    },
+    "pool": {
+      "title": "People this week",
+      "search": "Search by name",
+      "filters": {
+        "noShift": "No shift",
+        "skiftleder": "Shift leaders",
+        "notAnswered": "No answer",
+        "trial": "On trial"
+      },
+      "shiftsThisWeek": "{count, plural, =0 {No shifts this week} one {# shift this week} other {# shifts this week}}",
+      "trial": "Trial · {days, plural, one {# day left} other {# days left}}",
+      "trialShift": "has a trial shift",
+      "noTrialShift": "no trial shift",
+      "otherGroup": "From another group",
+      "weekOff": "Off this week",
+      "selected": "Selected: {shift} · {kind}",
+      "pickPlace": "Choose an open place to see the answers for that shift and place someone.",
+      "empty": "Nobody matches the filters.",
+      "trainsNew": "Trains new members",
+      "trainsSkiftleder": "Trains shift leaders"
+    },
+    "warnings": {
+      "prerequisite_overridden": "Course overridden",
+      "skiftleder_in_training": "Shift leader in training",
+      "no_approved_volunteer_on_shift": "Only people in training",
+      "multiple_shifts_in_week": "Several shifts this week",
+      "multiple_shifts_on_day": "Several shifts the same day",
+      "shift_uncovered": "{reason, select, nobody {Nobody on the shift} alone {Alone on the shift} other {No shift leader}}",
+      "wished_cannot": "{week_off, select, true {Off this week} other {Answered can't}}",
+      "no_longer_allowed": "No longer allowed",
+      "unapproved_skiftleder": "Shift leader not approved",
+      "birth_date_missing": "Birth date missing",
+      "unknown": "Warning",
+      "no_trainer_on_shift": "{place_kind, select, skiftleder {Nobody trains the shift leader} other {Nobody trains new members}}"
+    },
+    "errors": {
+      "login_required": "You've been logged out. Log in again.",
+      "unavailable": "We couldn't reach Kvarteret Personal. Try again in a moment.",
+      "not_permitted": "You're not allowed to do this.",
+      "not_found": "Not found. The page may be out of date.",
+      "group_not_enabled": "The group doesn't use the shift list.",
+      "week_not_published": "The week isn't published.",
+      "shift_cancelled": "The shift is cancelled.",
+      "shift_started": "The shift has started.",
+      "place_taken": "The place is already taken.",
+      "already_on_shift": "This person is already on the shift.",
+      "overlapping_shift": "This person has another shift at the same time.",
+      "not_in_pool": "This person isn't in the group.",
+      "not_qualified": "This person isn't approved or in training for this place.",
+      "age_requirement_not_met": "This person must be at least {min_age} here.",
+      "prerequisite_not_met": "This person is missing a required course.",
+      "week_published": "The week is already published.",
+      "week_started": "The week has started and can't go back to draft.",
+      "shift_ended": "The shift is over.",
+      "week_changed": "Someone else changed the week at the same time. The page is updated, so try again.",
+      "place_kind_not_allowed": "This place can't be changed here.",
+      "invalid_input": "Something in the request was wrong.",
+      "generic": "Something went wrong. Try again.",
+      "overridable": "You can place them anyway. It shows as a warning until it's sorted out."
+    },
+    "roles": {
+      "trainee": "Training",
+      "trainer": "Trains",
+      "skiftlederTrainer": "Shift leader trainer"
+    }
   }
 }

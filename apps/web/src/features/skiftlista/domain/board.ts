@@ -1,0 +1,247 @@
+import type {
+  BoardPlace,
+  BoardPlacement,
+  BoardShift,
+  BoardWeek,
+  PoolMember,
+  ShiftWarning,
+} from "./types"
+
+/**
+ * Pure helpers for the leader board: weeks, the grid of shifts and the
+ * counters at the top. No fetching and no React, so they are tested in
+ * board.test.ts.
+ */
+
+const OSLO = "Europe/Oslo"
+
+/** `YYYY-MM-DD` of a moment, in Oslo. */
+export function osloDay(moment: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: OSLO,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(moment))
+}
+
+/** `HH:MM` of a moment, in Oslo. */
+export function osloTime(moment: string): string {
+  return new Intl.DateTimeFormat("nb-NO", {
+    timeZone: OSLO,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(moment))
+}
+
+function utcDate(day: string): Date {
+  return new Date(`${day}T00:00:00Z`)
+}
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10)
+}
+
+/** The Monday of the week that `day` (`YYYY-MM-DD`) is in. */
+export function weekStart(day: string): string {
+  const date = utcDate(day)
+  const weekday = (date.getUTCDay() + 6) % 7
+  date.setUTCDate(date.getUTCDate() - weekday)
+  return isoDay(date)
+}
+
+export function addDays(day: string, days: number): string {
+  const date = utcDate(day)
+  date.setUTCDate(date.getUTCDate() + days)
+  return isoDay(date)
+}
+
+/** The ISO week number, as on Norwegian calendars ("Uke 51"). */
+export function isoWeekNumber(day: string): number {
+  const date = utcDate(weekStart(day))
+  date.setUTCDate(date.getUTCDate() + 3)
+  const firstThursday = utcDate(`${date.getUTCFullYear()}-01-04`)
+  firstThursday.setUTCDate(
+    firstThursday.getUTCDate() - ((firstThursday.getUTCDay() + 6) % 7) + 3,
+  )
+  return 1 + Math.round((date.getTime() - firstThursday.getTime()) / 604800000)
+}
+
+/** A `YYYY-MM-DD` from the `uke` search param, or the current week. */
+export function parseWeek(value: string | string[] | undefined, today: string) {
+  const raw = Array.isArray(value) ? value[0] : value
+  return weekStart(raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : today)
+}
+
+export type BoardGrid = {
+  days: string[]
+  rows: { title: string; cells: BoardShift[][] }[]
+}
+
+/** Start times this close together (minutes) share a row, like 19:30 and 20:30. */
+const ROW_GAP_MINUTES = 120
+
+function minutesOfDay(moment: string): number {
+  const [hours, minutes] = osloTime(moment).split(":").map(Number)
+  return hours * 60 + minutes
+}
+
+/**
+ * Shifts as a grid: the week's days across, and rows by time of day, never by
+ * name. Start times are sorted, and a start more than two hours after the
+ * previous one begins a new row, so a day shift at 11:30 and an evening shift
+ * at 16:30 get a row each, whatever they are called. A row is labelled with
+ * the name most of its shifts have; a shift with another name shows its own.
+ * Saturday and Sunday are left out when the week has no shifts on them.
+ */
+export function buildGrid(week: BoardWeek): BoardGrid {
+  const allDays = Array.from({ length: 7 }, (_, i) =>
+    addDays(week.week_start, i),
+  )
+  const used = new Set(week.shifts.map(s => osloDay(s.starts_at)))
+  const days = allDays.filter((day, i) => i < 5 || used.has(day))
+  const starts = [
+    ...new Set(week.shifts.map(s => minutesOfDay(s.starts_at))),
+  ].sort((a, b) => a - b)
+  const rowOf = new Map<number, number>()
+  let row = -1
+  let previous = Number.NEGATIVE_INFINITY
+  for (const start of starts) {
+    if (start - previous > ROW_GAP_MINUTES) row += 1
+    rowOf.set(start, row)
+    previous = start
+  }
+  return {
+    days,
+    rows: Array.from({ length: row + 1 }, (_, index) => {
+      const cells = days.map(day =>
+        week.shifts
+          .filter(
+            s =>
+              osloDay(s.starts_at) === day &&
+              rowOf.get(minutesOfDay(s.starts_at)) === index,
+          )
+          .sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
+      )
+      return { title: commonTitle(cells.flat()), cells }
+    }),
+  }
+}
+
+function commonTitle(shifts: BoardShift[]): string {
+  const counts = new Map<string, number>()
+  for (const shift of shifts) {
+    counts.set(shift.title, (counts.get(shift.title) ?? 0) + 1)
+  }
+  let best = ""
+  for (const [title, count] of counts) {
+    if (count > (counts.get(best) ?? 0)) best = title
+  }
+  return best
+}
+
+/** A place nobody holds, apart from people who reported absence. */
+export function isFree(place: BoardPlace): boolean {
+  return place.placements.every(p => p.absent)
+}
+
+function allWarnings(week: BoardWeek): ShiftWarning[] {
+  return week.shifts.flatMap(shift => [
+    ...shift.warnings,
+    ...shift.places.flatMap(place => place.placements.flatMap(p => p.warnings)),
+  ])
+}
+
+export type BoardSummary = {
+  problems: number
+  warnings: number
+  free: number
+  answered: number
+  poolSize: number
+  trialWithoutShift: PoolMember[]
+}
+
+/** The counters at the top of the board. */
+export function summarize(week: BoardWeek, pool: PoolMember[]): BoardSummary {
+  const warnings = allWarnings(week)
+  return {
+    problems: warnings.filter(w => w.severity === "problem").length,
+    warnings: warnings.filter(w => w.severity === "warning").length,
+    free: week.shifts
+      .filter(s => !s.cancelled)
+      .flatMap(s => s.places)
+      .filter(isFree).length,
+    answered: pool.filter(m => m.answer_status === "done").length,
+    poolSize: pool.length,
+    trialWithoutShift: pool.filter(m => m.trial && !m.trial.has_trial_shift),
+  }
+}
+
+const POOL_FILTERS = {
+  noShift: member => member.shifts_this_week === 0,
+  skiftleder: member => "skiftleder" in member.qualifications,
+  notAnswered: member => member.answer_status === "not_answered",
+  trial: member => member.trial !== null,
+} satisfies Record<string, (member: PoolMember) => boolean>
+
+export type PoolFilter = keyof typeof POOL_FILTERS
+
+/** The pool narrowed by every chosen filter. */
+export function filterPool(
+  pool: PoolMember[],
+  filters: PoolFilter[],
+  search: string,
+): PoolMember[] {
+  const needle = search.trim().toLocaleLowerCase("nb")
+  return pool.filter(
+    member =>
+      (!needle || member.name.toLocaleLowerCase("nb").includes(needle)) &&
+      filters.every(filter => POOL_FILTERS[filter](member)),
+  )
+}
+
+export type TrainingRole = "trainee" | "skiftlederTrainer" | "trainer"
+
+/**
+ * Who is in training and who trains on a shift, for the labels on the board.
+ * Someone is in training when they are on trial or in training for the place
+ * they hold. Someone else on the shift trains them when they take trainees for
+ * that place kind; a skiftleder who trains a skiftleder in training is the
+ * "skiftleder-trener", on an ordinary place.
+ */
+export function trainingRoles(
+  shift: BoardShift,
+  pool: Map<number, PoolMember>,
+): Map<number, TrainingRole> {
+  const roles = new Map<number, TrainingRole>()
+  const holders: {
+    placement: BoardPlacement
+    kind: BoardPlace["place_kind"]
+  }[] = shift.places.flatMap(place =>
+    place.placements
+      .filter(p => !p.absent)
+      .map(placement => ({ placement, kind: place.place_kind })),
+  )
+  const traineeKinds = new Set<string>()
+  for (const { placement, kind } of holders) {
+    const member = pool.get(placement.volunteer_id)
+    if (member?.trial || member?.qualifications[kind] === "in_training") {
+      roles.set(placement.placement_id, "trainee")
+      traineeKinds.add(kind)
+    }
+  }
+  for (const { placement, kind } of holders) {
+    if (roles.has(placement.placement_id)) continue
+    const trains = pool.get(placement.volunteer_id)?.trains ?? []
+    if (
+      traineeKinds.has("skiftleder") &&
+      kind !== "skiftleder" &&
+      trains.includes("skiftleder")
+    ) {
+      roles.set(placement.placement_id, "skiftlederTrainer")
+    } else if (trains.some(k => k !== "skiftleder" && traineeKinds.has(k))) {
+      roles.set(placement.placement_id, "trainer")
+    }
+  }
+  return roles
+}

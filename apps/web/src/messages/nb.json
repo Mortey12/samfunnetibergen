@@ -858,5 +858,135 @@
     "floorPlan": "Plantegning for {floor}. etasje",
     "openingHours": "Åpningstider",
     "closed": "Stengt"
+  },
+  "Skiftlista": {
+    "metaTitle": "Skiftlista",
+    "notice": {
+      "loginTitle": "Logg inn for å planlegge skift.",
+      "loginBody": "Skiftlista er for admin og gruppeadmin. Logg inn med app-brukeren din i Kvarteret Personal, så sendes du tilbake hit.",
+      "loginButton": "Logg inn med Kvarteret Personal",
+      "forbiddenTitle": "Her har du ikke tilgang ennå.",
+      "forbiddenBody": "Kontoen din har ikke admin- eller gruppeadmin-tilgang. Ta kontakt med en admin i Kvarteret Personal.",
+      "noGroupsTitle": "Ingen grupper bruker Skiftlista ennå.",
+      "noGroupsBody": "Når en av gruppene dine er satt opp i Skiftlista, finner du skiftplanen her.",
+      "unavailableTitle": "Skiftlista tar en pause.",
+      "unavailableBody": "Vi får ikke hentet skiftplanen akkurat nå. Prøv igjen om litt."
+    },
+    "header": {
+      "week": "Uke {number}",
+      "answered": "{answered} av {total} har svart",
+      "previousWeek": "Forrige uke",
+      "nextWeek": "Neste uke",
+      "groups": "Grupper",
+      "draft": "Utkast: ikke synlig i appen",
+      "published": "Publisert",
+      "changedAfterPublish": "Endret etter publisering",
+      "draftNotice": "Uka er ikke publisert. Frivillige ser ikke skiftene sine i appen før du trykker «Publiser uka»."
+    },
+    "counters": {
+      "problems": "{count, plural, one {# problem} other {# problemer}}",
+      "warnings": "{count, plural, one {# advarsel} other {# advarsler}}",
+      "free": "{count} ledige",
+      "trialWithoutShift": "{count} på prøve uten skift"
+    },
+    "actions": {
+      "copyPrevious": "Kopier forrige uke",
+      "suggest": "Lag forslag",
+      "hideSuggestions": "Skjul forslag",
+      "acceptAll": "{count, plural, one {Godta # forslag} other {Godta # forslag}}",
+      "noSuggestions": "Ingen forslag: ingen som svarte vil eller kan passer de ledige plassene.",
+      "publish": "Publiser uka",
+      "unpublish": "Sett tilbake til utkast",
+      "remove": "Fjern {name}",
+      "placeAnyway": "Plasser likevel",
+      "cancel": "Avbryt",
+      "working": "Lagrer …"
+    },
+    "board": {
+      "free": "Ledig",
+      "absent": "Fravær",
+      "choose": "Velg fra listen",
+      "suggested": "Forslag",
+      "answers": "{want} vil · {can} kan · {cannot} kan ikke",
+      "cancelled": "Avlyst",
+      "noShifts": "Ingen skift denne uka.",
+      "selectPlace": "Velg {kind} på {shift}"
+    },
+    "kinds": {
+      "skiftleder": "Skiftleder",
+      "skjenker": "Skjenker",
+      "kokk": "Kokk"
+    },
+    "wish": {
+      "want": "Vil",
+      "can": "Kan",
+      "cannot": "Kan ikke",
+      "none": "Ikke svart"
+    },
+    "pool": {
+      "title": "Folk denne uka",
+      "search": "Søk etter navn",
+      "filters": {
+        "noShift": "Uten skift",
+        "skiftleder": "Skiftledere",
+        "notAnswered": "Ikke svart",
+        "trial": "På prøve"
+      },
+      "shiftsThisWeek": "{count, plural, =0 {Ingen skift denne uka} one {# skift denne uka} other {# skift denne uka}}",
+      "trial": "Prøve · {days, plural, one {# dag igjen} other {# dager igjen}}",
+      "trialShift": "har prøveskift",
+      "noTrialShift": "ingen prøveskift",
+      "otherGroup": "Fra en annen gruppe",
+      "weekOff": "Fri denne uka",
+      "selected": "Valgt: {shift} · {kind}",
+      "pickPlace": "Velg en ledig plass for å se svarene for skiftet og plassere noen.",
+      "empty": "Ingen passer filtrene.",
+      "trainsNew": "Lærer opp nye",
+      "trainsSkiftleder": "Lærer opp skiftledere"
+    },
+    "warnings": {
+      "prerequisite_overridden": "Kurs overstyrt",
+      "skiftleder_in_training": "Skiftleder i opplæring",
+      "no_approved_volunteer_on_shift": "Bare folk i opplæring",
+      "multiple_shifts_in_week": "Flere skift denne uka",
+      "multiple_shifts_on_day": "Flere skift samme dag",
+      "shift_uncovered": "{reason, select, nobody {Ingen på skiftet} alone {Alene på skiftet} other {Ingen skiftleder}}",
+      "wished_cannot": "{week_off, select, true {Har fri denne uka} other {Svarte kan ikke}}",
+      "no_longer_allowed": "Ikke lenger tillatt",
+      "unapproved_skiftleder": "Skiftleder uten godkjenning",
+      "birth_date_missing": "Fødselsdato mangler",
+      "unknown": "Advarsel",
+      "no_trainer_on_shift": "{place_kind, select, skiftleder {Ingen tar opplæring av skiftleder} other {Ingen tar opplæring av nye}}"
+    },
+    "errors": {
+      "login_required": "Du er logget ut. Logg inn igjen.",
+      "unavailable": "Vi fikk ikke kontakt med Kvarteret Personal. Prøv igjen om litt.",
+      "not_permitted": "Du har ikke lov til å gjøre dette.",
+      "not_found": "Fant det ikke. Siden er kanskje utdatert.",
+      "group_not_enabled": "Gruppen bruker ikke Skiftlista.",
+      "week_not_published": "Uka er ikke publisert.",
+      "shift_cancelled": "Skiftet er avlyst.",
+      "shift_started": "Skiftet har startet.",
+      "place_taken": "Plassen er allerede tatt.",
+      "already_on_shift": "Personen står allerede på dette skiftet.",
+      "overlapping_shift": "Personen har et annet skift samtidig.",
+      "not_in_pool": "Personen er ikke med i gruppen.",
+      "not_qualified": "Personen er ikke godkjent eller i opplæring for denne plassen.",
+      "age_requirement_not_met": "Personen må være minst {min_age} år her.",
+      "prerequisite_not_met": "Personen mangler et gyldig kurs som kreves.",
+      "week_published": "Uka er allerede publisert.",
+      "week_started": "Uka har startet og kan ikke settes tilbake til utkast.",
+      "shift_ended": "Skiftet er over.",
+      "week_changed": "Noen andre endret uka samtidig. Siden er oppdatert, så prøv igjen.",
+      "place_kind_not_allowed": "Denne plassen kan ikke endres her.",
+      "invalid_input": "Noe i forespørselen var feil.",
+      "generic": "Noe gikk galt. Prøv igjen.",
+      "overridable": "Du kan plassere personen likevel. Det vises som en advarsel til det er ordnet."
+    },
+    "roles": {
+      "trainee": "Opplæring",
+      "trainer": "Lærer opp",
+      "skiftlederTrainer": "Skiftleder-trener"
+    }
   }
 }

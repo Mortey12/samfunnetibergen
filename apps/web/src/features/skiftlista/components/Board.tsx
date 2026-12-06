@@ -1,0 +1,665 @@
+"use client"
+
+import { X } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
+import { type ReactNode, useMemo, useState, useTransition } from "react"
+
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { selectionControlVariants } from "@/components/ui/selection-control"
+import { Tag } from "@/components/ui/tag"
+import { ToggleGroup } from "@/components/ui/toggle-group"
+import { usePathname, useRouter } from "@/i18n/navigation"
+import { cn } from "@/lib/utils"
+import {
+  acceptSuggestions,
+  copyPreviousWeek,
+  placeVolunteer,
+  removePlacement,
+  setTakesTrainees,
+  setWeekState,
+} from "../actions/board"
+import {
+  addDays,
+  buildGrid,
+  filterPool,
+  isFree,
+  osloDay,
+  osloTime,
+  type PoolFilter,
+  summarize,
+  trainingRoles,
+} from "../domain/board"
+import type {
+  ActionResult,
+  BoardPlace,
+  BoardShift,
+  BoardWeek,
+  PoolMember,
+  ShiftWarning,
+  Suggestion,
+} from "../domain/types"
+
+type Selected = { place: BoardPlace; shift: BoardShift }
+type Failure = {
+  code: string
+  data: Record<string, unknown>
+  retry?: () => void
+}
+
+const card = "rounded-base border-2 border-border bg-card shadow-shadow"
+// The design system has no yellow tag; warnings use the orange secondary
+// colour so they read differently from the red problems.
+const warningTag = "border-secondary bg-secondary text-secondary-foreground"
+
+function overridable(failure: ActionResult): boolean {
+  return (
+    !failure.ok &&
+    (failure.code === "not_qualified" ||
+      failure.code === "prerequisite_not_met") &&
+    failure.data.leader_may_override === true
+  )
+}
+
+function daysUntil(day: string, today: string): number {
+  const ms = Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)
+  return Math.max(0, Math.round(ms / 86400000))
+}
+
+export function Board({
+  week,
+  pool,
+  suggestions,
+  today,
+}: {
+  week: BoardWeek
+  pool: PoolMember[]
+  suggestions: Suggestion[] | null
+  today: string
+}) {
+  const t = useTranslations("Skiftlista")
+  const locale = useLocale()
+  const router = useRouter()
+  const pathname = usePathname()
+  const [selected, setSelected] = useState<Selected | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [filters, setFilters] = useState<PoolFilter[]>([])
+  const [search, setSearch] = useState("")
+  const [pending, startTransition] = useTransition()
+
+  const grid = useMemo(() => buildGrid(week), [week])
+  const summary = useMemo(() => summarize(week, pool), [week, pool])
+  const names = useMemo(
+    () => new Map(pool.map(m => [m.volunteer_id, m.name])),
+    [pool],
+  )
+  const members = useMemo(
+    () => new Map(pool.map(m => [m.volunteer_id, m])),
+    [pool],
+  )
+  const suggestedFor = useMemo(
+    () => new Map((suggestions ?? []).map(s => [s.place_id, s])),
+    [suggestions],
+  )
+  const visiblePool = filterPool(pool, filters, search)
+  const dayLabel = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
+
+  function warningText(warning: ShiftWarning): string {
+    return t.has(`warnings.${warning.code}`)
+      ? t(`warnings.${warning.code}`, warning.data as Record<string, string>)
+      : t("warnings.unknown")
+  }
+
+  function run(
+    action: () => Promise<ActionResult>,
+    retry?: () => void,
+    keepSelected = false,
+  ) {
+    setFailure(null)
+    startTransition(async () => {
+      const answer = await action()
+      if (answer.ok) {
+        if (!keepSelected) setSelected(null)
+      } else {
+        setFailure({
+          code: answer.code,
+          data: answer.data,
+          retry: overridable(answer) ? retry : undefined,
+        })
+      }
+      router.refresh()
+    })
+  }
+
+  function place(volunteerId: number, override = false) {
+    if (!selected) return
+    const placeId = selected.place.place_id
+    run(
+      () =>
+        placeVolunteer({
+          placeId,
+          volunteerId,
+          override,
+          version: week.version,
+        }),
+      () => place(volunteerId, true),
+    )
+  }
+
+  function showSuggestions(show: boolean) {
+    const params = new URLSearchParams(window.location.search)
+    if (show) params.set("forslag", "1")
+    else params.delete("forslag")
+    router.push(`${pathname}?${params.toString()}`)
+  }
+
+  const errorText = failure
+    ? t.has(`errors.${failure.code}`)
+      ? t(`errors.${failure.code}`, failure.data as Record<string, string>)
+      : t("errors.generic")
+    : null
+
+  return (
+    <div className="flex flex-col gap-6">
+      {week.state === "draft" && (
+        <Alert variant="warm">
+          <AlertDescription>{t("header.draftNotice")}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {summary.problems > 0 && (
+            <Tag variant="destructive">
+              {t("counters.problems", { count: summary.problems })}
+            </Tag>
+          )}
+          {summary.warnings > 0 && (
+            <Tag className={warningTag}>
+              {t("counters.warnings", { count: summary.warnings })}
+            </Tag>
+          )}
+          <Tag>{t("counters.free", { count: summary.free })}</Tag>
+          {summary.trialWithoutShift.length > 0 && (
+            <Tag className={warningTag}>
+              {t("counters.trialWithoutShift", {
+                count: summary.trialWithoutShift.length,
+              })}
+            </Tag>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {week.state === "draft" && (
+            <Button
+              disabled={pending}
+              onClick={() =>
+                run(() =>
+                  copyPreviousWeek({
+                    groupId: week.group_id,
+                    week: week.week_start,
+                    fromWeek: addDays(week.week_start, -7),
+                  }),
+                )
+              }
+              size="sm"
+              variant="neutral"
+            >
+              {t("actions.copyPrevious")}
+            </Button>
+          )}
+          <Button
+            disabled={pending}
+            onClick={() => showSuggestions(suggestions === null)}
+            size="sm"
+            variant="neutral"
+          >
+            {suggestions === null
+              ? t("actions.suggest")
+              : t("actions.hideSuggestions")}
+          </Button>
+          {suggestions !== null && suggestions.length > 0 && (
+            <Button
+              disabled={pending}
+              onClick={() =>
+                run(() =>
+                  acceptSuggestions({
+                    pairs: suggestions.map(s => ({
+                      placeId: s.place_id,
+                      volunteerId: s.volunteer_id,
+                    })),
+                    version: week.version,
+                  }),
+                )
+              }
+              size="sm"
+              variant="neutral"
+            >
+              {t("actions.acceptAll", { count: suggestions.length })}
+            </Button>
+          )}
+          <Button
+            disabled={pending}
+            onClick={() =>
+              run(() =>
+                setWeekState({
+                  groupId: week.group_id,
+                  week: week.week_start,
+                  publish: week.state === "draft",
+                  version: week.version,
+                }),
+              )
+            }
+            size="sm"
+            variant={week.state === "draft" ? "default" : "neutral"}
+          >
+            {week.state === "draft"
+              ? t("actions.publish")
+              : t("actions.unpublish")}
+          </Button>
+        </div>
+      </div>
+
+      {suggestions !== null && suggestions.length === 0 && (
+        <Alert>
+          <AlertDescription>{t("actions.noSuggestions")}</AlertDescription>
+        </Alert>
+      )}
+      {failure && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p>{errorText}</p>
+            {failure.retry && (
+              <>
+                <p>{t("errors.overridable")}</p>
+                <Button
+                  disabled={pending}
+                  onClick={failure.retry}
+                  size="sm"
+                  variant="neutral"
+                >
+                  {t("actions.placeAnyway")}
+                </Button>
+              </>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {pending && (
+        <p aria-live="polite" className="text-foreground-muted">
+          {t("actions.working")}
+        </p>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {week.shifts.length === 0 ? (
+          <p className="text-foreground-muted">{t("board.noShifts")}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <div
+              className="grid min-w-[44rem] gap-2"
+              style={{
+                gridTemplateColumns: `7rem repeat(${grid.days.length}, minmax(9rem, 1fr))`,
+              }}
+            >
+              <div />
+              {grid.days.map(day => (
+                <div key={day} className="px-1 font-heading">
+                  {dayLabel.format(new Date(`${day}T12:00:00Z`))}
+                </div>
+              ))}
+              {grid.rows.map(row => (
+                <RowCells
+                  key={`${row.title}-${row.cells.flat()[0]?.shift_id}`}
+                  title={row.title}
+                  days={grid.days}
+                  cells={row.cells}
+                >
+                  {(shift: BoardShift) => (
+                    <div
+                      className={cn(card, "flex flex-col gap-2 p-2", {
+                        "opacity-60": shift.cancelled,
+                      })}
+                    >
+                      <div className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="text-foreground-muted">
+                          {osloTime(shift.starts_at)}–{osloTime(shift.ends_at)}
+                          {shift.title !== row.title && (
+                            <span className="block font-heading text-foreground">
+                              {shift.title}
+                            </span>
+                          )}
+                        </span>
+                        {shift.cancelled && (
+                          <Tag variant="outline">{t("board.cancelled")}</Tag>
+                        )}
+                      </div>
+                      {shift.places.map(place => {
+                        const free = isFree(place)
+                        const isSelected =
+                          selected?.place.place_id === place.place_id
+                        const suggestion = suggestedFor.get(place.place_id)
+                        return (
+                          <div
+                            key={place.place_id}
+                            className="flex flex-col gap-1"
+                          >
+                            {place.placements.map(p => (
+                              <div
+                                key={p.placement_id}
+                                className="flex items-start justify-between gap-1 rounded-base border border-border px-2 py-1 text-sm"
+                              >
+                                <div className="flex flex-col gap-1">
+                                  <span className="text-xs uppercase tracking-widest text-foreground-muted">
+                                    {t(`kinds.${place.place_kind}`)}
+                                  </span>
+                                  <span
+                                    className={cn({ "line-through": p.absent })}
+                                  >
+                                    {p.name}
+                                  </span>
+                                  {trainingRoles(shift, members).has(
+                                    p.placement_id,
+                                  ) && (
+                                    <Tag
+                                      className="text-xs normal-case tracking-normal"
+                                      variant="outline"
+                                    >
+                                      {t(
+                                        `roles.${trainingRoles(shift, members).get(p.placement_id)}`,
+                                      )}
+                                    </Tag>
+                                  )}
+                                  {p.absent && (
+                                    <Tag
+                                      className="text-xs"
+                                      variant="destructive"
+                                    >
+                                      {t("board.absent")}
+                                    </Tag>
+                                  )}
+                                  {p.warnings.map(w => (
+                                    <Tag
+                                      key={`${w.code}-${JSON.stringify(w.data)}`}
+                                      className={cn(
+                                        "text-xs normal-case tracking-normal",
+                                        w.severity !== "problem" && warningTag,
+                                      )}
+                                      variant={
+                                        w.severity === "problem"
+                                          ? "destructive"
+                                          : "neutral"
+                                      }
+                                    >
+                                      {warningText(w)}
+                                    </Tag>
+                                  ))}
+                                </div>
+                                <button
+                                  type="button"
+                                  aria-label={t("actions.remove", {
+                                    name: p.name,
+                                  })}
+                                  disabled={pending}
+                                  onClick={() =>
+                                    run(() =>
+                                      removePlacement({
+                                        placementId: p.placement_id,
+                                        version: week.version,
+                                      }),
+                                    )
+                                  }
+                                  className="focus-brutal rounded-base p-1 text-foreground-muted hover:text-foreground"
+                                >
+                                  <X aria-hidden="true" className="size-4" />
+                                </button>
+                              </div>
+                            ))}
+                            {free && !shift.cancelled && (
+                              <button
+                                type="button"
+                                aria-pressed={isSelected}
+                                aria-label={t("board.selectPlace", {
+                                  kind: t(`kinds.${place.place_kind}`),
+                                  shift: `${dayLabel.format(new Date(`${osloDay(shift.starts_at)}T12:00:00Z`))} ${shift.title} ${osloTime(shift.starts_at)}`,
+                                })}
+                                onClick={() =>
+                                  setSelected(
+                                    isSelected ? null : { place, shift },
+                                  )
+                                }
+                                className={cn(
+                                  "focus-brutal flex flex-col items-start rounded-base border-2 border-dashed px-2 py-1 text-left text-sm",
+                                  isSelected
+                                    ? "border-primary text-primary"
+                                    : suggestion
+                                      ? "border-primary/50 bg-primary/5"
+                                      : "border-border text-foreground-muted",
+                                )}
+                              >
+                                <span className="text-xs uppercase tracking-widest">
+                                  {t(`kinds.${place.place_kind}`)}
+                                </span>
+                                {isSelected
+                                  ? t("board.choose")
+                                  : suggestion
+                                    ? `${t("board.suggested")}${suggestion.role ? ` (${t(`roles.${suggestion.role}`)})` : ""}: ${names.get(suggestion.volunteer_id) ?? ""}`
+                                    : t("board.free")}
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })}
+                      {shift.warnings.map(w => (
+                        <Tag
+                          key={`${w.code}-${JSON.stringify(w.data)}`}
+                          className={cn(
+                            "text-xs normal-case tracking-normal",
+                            w.severity !== "problem" && warningTag,
+                          )}
+                          variant={
+                            w.severity === "problem" ? "destructive" : "neutral"
+                          }
+                        >
+                          {warningText(w)}
+                        </Tag>
+                      ))}
+                      <span className="text-xs text-foreground-muted">
+                        {t("board.answers", shift.wish_counts)}
+                      </span>
+                    </div>
+                  )}
+                </RowCells>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <aside className={cn(card, "flex flex-col gap-4 p-4")}>
+          <h2 className="font-heading text-2xl">{t("pool.title")}</h2>
+          <p className="text-sm text-foreground-muted">
+            {selected
+              ? t("pool.selected", {
+                  shift: `${selected.shift.title} ${osloTime(selected.shift.starts_at)}`,
+                  kind: t(`kinds.${selected.place.place_kind}`),
+                })
+              : t("pool.pickPlace")}
+          </p>
+          <Input
+            aria-label={t("pool.search")}
+            onChange={event => setSearch(event.target.value)}
+            placeholder={t("pool.search")}
+            value={search}
+          />
+          <ToggleGroup<PoolFilter>
+            onValueChange={setFilters}
+            options={(
+              ["noShift", "skiftleder", "notAnswered", "trial"] as const
+            ).map(value => ({ value, label: t(`pool.filters.${value}`) }))}
+            size="default"
+            value={filters}
+          />
+          <ul className="flex flex-col gap-2">
+            {visiblePool.length === 0 && (
+              <li className="text-foreground-muted">{t("pool.empty")}</li>
+            )}
+            {visiblePool.map(member => {
+              const answer = selected
+                ? member.wishes[String(selected.shift.shift_id)]
+                : undefined
+              return (
+                <li key={member.volunteer_id}>
+                  <button
+                    type="button"
+                    disabled={!selected || pending}
+                    onClick={() => place(member.volunteer_id)}
+                    className={cn(
+                      selectionControlVariants({
+                        selected: false,
+                        size: "none",
+                      }),
+                      "flex w-full items-start justify-between gap-2 px-3 py-2 text-left",
+                      { "border-primary": member.trial !== null },
+                    )}
+                  >
+                    <span className="flex flex-col">
+                      <span className="font-heading">{member.name}</span>
+                      <span className="text-xs text-foreground-muted">
+                        {member.trial
+                          ? `${t("pool.trial", { days: daysUntil(member.trial.ends_on, today) })} · ${
+                              member.trial.has_trial_shift
+                                ? t("pool.trialShift")
+                                : t("pool.noTrialShift")
+                            }`
+                          : member.week_off
+                            ? t("pool.weekOff")
+                            : t("pool.shiftsThisWeek", {
+                                count: member.shifts_this_week,
+                              })}
+                      </span>
+                      {member.member_of !== week.group_id && (
+                        <span className="text-xs text-foreground-muted">
+                          {t("pool.otherGroup")}
+                        </span>
+                      )}
+                      {member.week_note && (
+                        <span className="text-xs italic text-foreground-muted">
+                          «{member.week_note}»
+                        </span>
+                      )}
+                    </span>
+                    {selected && (
+                      <Tag
+                        className="normal-case tracking-normal"
+                        variant={
+                          answer === "cannot"
+                            ? "destructive"
+                            : answer === "want"
+                              ? "success"
+                              : "outline"
+                        }
+                      >
+                        {t(`wish.${answer ?? "none"}`)}
+                      </Tag>
+                    )}
+                  </button>
+                  <TrainsToggles
+                    disabled={pending}
+                    member={member}
+                    onToggle={(kind, on) =>
+                      run(
+                        () =>
+                          setTakesTrainees({
+                            groupId: week.group_id,
+                            volunteerId: member.volunteer_id,
+                            placeKind: kind,
+                            takesTrainees: on,
+                          }),
+                        undefined,
+                        true,
+                      )
+                    }
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+function RowCells({
+  title,
+  days,
+  cells,
+  children,
+}: {
+  title: string
+  days: string[]
+  cells: BoardShift[][]
+  children: (shift: BoardShift) => ReactNode
+}) {
+  return (
+    <>
+      <div className="pt-2 font-heading">{title}</div>
+      {days.map((day, i) => (
+        <div key={`${title}-${day}`} className="flex flex-col gap-2">
+          {cells[i].map(shift => (
+            <div key={shift.shift_id}>{children(shift)}</div>
+          ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** "Lærer opp nye" and "Lærer opp skiftledere", for the approved. On from the start. */
+function TrainsToggles({
+  member,
+  disabled,
+  onToggle,
+}: {
+  member: PoolMember
+  disabled: boolean
+  onToggle: (kind: "skjenker" | "skiftleder", on: boolean) => void
+}) {
+  const t = useTranslations("Skiftlista.pool")
+  const kinds = (["skjenker", "skiftleder"] as const).filter(
+    kind => member.qualifications[kind] === "approved",
+  )
+  if (kinds.length === 0) return null
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {kinds.map(kind => {
+        const on = member.trains.includes(kind)
+        return (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={on}
+            aria-label={`${kind === "skjenker" ? t("trainsNew") : t("trainsSkiftleder")}: ${member.name}`}
+            disabled={disabled}
+            onClick={() => onToggle(kind, !on)}
+            className={cn(
+              selectionControlVariants({
+                selected: on,
+                size: "none",
+                appearance: "soft",
+              }),
+              "px-2 py-0.5 text-xs",
+            )}
+          >
+            {kind === "skjenker" ? t("trainsNew") : t("trainsSkiftleder")}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
