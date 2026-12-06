@@ -278,7 +278,7 @@ describe("rankPool", () => {
       }),
       member("Sara", { qualifications: { skjenker: "in_training" } }),
     ]
-    expect(names(rankPool(pool, null))).toEqual([
+    expect(names(rankPool(pool, null, 7))).toEqual([
       "Nora",
       "Sara",
       "Berit",
@@ -300,7 +300,7 @@ describe("rankPool", () => {
       kind: "skjenker" as const,
       trainedOnShift: [],
     }
-    expect(names(rankPool(pool, context))).toEqual([
+    expect(names(rankPool(pool, context, 7))).toEqual([
       "Cato",
       "Berit",
       "Anna",
@@ -323,9 +323,9 @@ describe("rankPool", () => {
       kind: "skjenker" as const,
       trainedOnShift: [],
     }
-    expect(names(rankPool(pool, without))).toEqual(["Kari", "Nina"])
+    expect(names(rankPool(pool, without, 7))).toEqual(["Kari", "Nina"])
     const withTrainer = { ...without, trainedOnShift: ["skjenker"] }
-    expect(names(rankPool(pool, withTrainer))).toEqual(["Nina", "Kari"])
+    expect(names(rankPool(pool, withTrainer, 7))).toEqual(["Nina", "Kari"])
   })
 })
 
@@ -359,5 +359,24 @@ describe("needsTrainingShift", () => {
       ),
     ).toBe(false)
     expect(needsTrainingShift(member("Kari"))).toBe(false)
+  })
+})
+
+describe("rankPool and the bar's own people", () => {
+  it("puts the bar's own people before people from other bars", () => {
+    const pool = [
+      member("Anna", { member_of: 9, wishes: { "21": "want" } }),
+      member("Berit", { member_of: 7, wishes: { "21": "can" } }),
+    ]
+    expect(rankPool(pool, null, 7).map(m => m.name)).toEqual(["Berit", "Anna"])
+    const context = {
+      shiftId: 21,
+      kind: "skjenker" as const,
+      trainedOnShift: [],
+    }
+    expect(rankPool(pool, context, 7).map(m => m.name)).toEqual([
+      "Berit",
+      "Anna",
+    ])
   })
 })

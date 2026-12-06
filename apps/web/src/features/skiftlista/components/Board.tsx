@@ -117,6 +117,7 @@ export function Board({
           ),
         }
       : null,
+    week.group_id,
   )
   const dayLabel = new Intl.DateTimeFormat(locale, {
     weekday: "short",

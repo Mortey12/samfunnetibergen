@@ -267,16 +267,19 @@ function compareKeys(a: (number | string)[], b: (number | string)[]): number {
 /**
  * The pool in a recommended order, never alphabetical first.
  *
- * With no place chosen: people on trial without a trial shift, then people in
- * training without a shift this week, then by shifts this week. With a place
- * chosen: those who can take that kind of place before those who cannot, then
- * want, can, no answer, and cannot or a week off; within that, someone in
+ * The bar's own people always come before people from other bars, as the
+ * overview says. With no place chosen: people on trial without a trial shift,
+ * then people in training without a shift this week, then the bar's own, then
+ * by shifts this week. With a place chosen: those who can take that kind of
+ * place before those who cannot, then the bar's own, then want, can, no
+ * answer, and cannot or a week off; within that, someone in
  * training for the kind first when someone on the shift trains them, then
  * fewer shifts this week and this month. Names break ties.
  */
 export function rankPool(
   pool: PoolMember[],
   context: PoolContext,
+  groupId: number,
 ): PoolMember[] {
   const key = (member: PoolMember): (number | string)[] => {
     const inTraining = Object.values(member.qualifications).includes(
@@ -286,6 +289,7 @@ export function rankPool(
       return [
         member.trial && !member.trial.has_trial_shift ? 0 : 1,
         inTraining && member.shifts_this_week === 0 ? 0 : 1,
+        member.member_of === groupId ? 0 : 1,
         member.shifts_this_week,
         member.name.toLocaleLowerCase("nb"),
       ]
@@ -298,6 +302,7 @@ export function rankPool(
     const answer = member.wishes[String(context.shiftId)]
     return [
       qualified ? 0 : 1,
+      member.member_of === groupId ? 0 : 1,
       member.week_off ? 3 : (ANSWER_RANK[answer ?? ""] ?? 2),
       trainee && context.trainedOnShift.includes(context.kind) ? 0 : 1,
       member.shifts_this_week,
