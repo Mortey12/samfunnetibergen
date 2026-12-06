@@ -983,8 +983,7 @@
       "unknown": "Advarsel",
       "no_trainer_on_shift": "{place_kind, select, skiftleder {Ingen tar opplæring av skiftleder} other {Ingen tar opplæring av nye}}",
       "not_qualified": "{place_kind, select, skiftleder {Ikke godkjent skiftleder} kokk {Ikke kokk} other {Ikke godkjent for plassen}}",
-      "outside_pool": "Utenfor gruppen",
-      "prerequisite_overridden_named": "Kurs overstyrt: {names}"
+      "outside_pool": "Utenfor gruppen"
     },
     "errors": {
       "login_required": "Du er logget ut. Logg inn igjen.",

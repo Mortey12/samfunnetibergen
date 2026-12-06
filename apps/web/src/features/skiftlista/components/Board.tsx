@@ -216,22 +216,6 @@ export function Board({
   })
 
   function warningText(warning: ShiftWarning): string {
-    if (warning.code === "prerequisite_overridden") {
-      const ids = (warning.data.course_ids as unknown[] | undefined) ?? [
-        warning.data.course_id,
-      ]
-      const known = pool.flatMap(m => m.missing_courses)
-      const names = [
-        ...new Set(
-          ids.flatMap(id => known.find(c => c.course_id === id)?.name ?? []),
-        ),
-      ]
-      if (names.length > 0) {
-        return t("warnings.prerequisite_overridden_named", {
-          names: names.join(", "),
-        })
-      }
-    }
     return t.has(`warnings.${warning.code}`)
       ? t(`warnings.${warning.code}`, warning.data as Record<string, string>)
       : t("warnings.unknown")
