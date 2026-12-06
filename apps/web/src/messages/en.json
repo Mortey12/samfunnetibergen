@@ -901,7 +901,6 @@
       "publish": "Publish week",
       "unpublish": "Back to draft",
       "remove": "Remove {name}",
-      "placeAnyway": "Place anyway",
       "cancel": "Cancel",
       "working": "Saving …",
       "clearChoice": "Clear selection",
@@ -927,7 +926,8 @@
         "notQualified": "Not approved for this place",
         "onlySkiftleder": "Approved shift leaders only"
       },
-      "missingCourse": "Missing {name}"
+      "missingCourse": "Missing {name}",
+      "wants": "Wants the shift:"
     },
     "kinds": {
       "skiftleder": "Shift leader",
@@ -968,7 +968,9 @@
       "missingCourses": "Missing {names}",
       "showDay": "Show the answers for {day}",
       "sortedByDay": "Sorted by answers for {day}.",
-      "clearDay": "Clear day"
+      "clearDay": "Clear day",
+      "suggestedHere": "Suggested here",
+      "alsoWants": "Also wants: {days}"
     },
     "warnings": {
       "prerequisite_overridden": "Course overridden",
@@ -979,10 +981,11 @@
       "shift_uncovered": "{reason, select, nobody {Nobody on the shift} alone {Alone on the shift} other {No shift leader}}",
       "wished_cannot": "{week_off, select, true {Off this week} other {Answered can't}}",
       "no_longer_allowed": "No longer allowed",
-      "unapproved_skiftleder": "Shift leader not approved",
       "birth_date_missing": "Birth date missing",
       "unknown": "Warning",
-      "no_trainer_on_shift": "{place_kind, select, skiftleder {Nobody trains the shift leader} other {Nobody trains new members}}"
+      "no_trainer_on_shift": "{place_kind, select, skiftleder {Nobody trains the shift leader} other {Nobody trains new members}}",
+      "not_qualified": "{place_kind, select, skiftleder {Not an approved skiftleder} kokk {Not a kokk} other {Not approved for the place}}",
+      "outside_pool": "Outside the group"
     },
     "errors": {
       "login_required": "You've been logged out. Log in again.",
@@ -1007,7 +1010,7 @@
       "place_kind_not_allowed": "This place can't be changed here.",
       "invalid_input": "Something in the request was wrong.",
       "generic": "Something went wrong. Try again.",
-      "overridable": "You can place them anyway. It shows as a warning until it's sorted out."
+      "qualificationElsewhere": "The qualification is given in a group above this one, for example Skjenkegruppen. Change it there."
     },
     "roles": {
       "trainee": "Training",
@@ -1029,6 +1032,24 @@
       "sent": "Thanks! Your message was sent.",
       "failed": "We couldn't send it. Try again.",
       "empty": "Write what happened first.",
+      "close": "Close"
+    },
+    "confirm": {
+      "title": "Place them anyway?",
+      "intro": "{name} does not meet everything the place requires:",
+      "notQualified": "Not approved or in training as {kind}.",
+      "missingCourse": "Missing {name}.",
+      "after": "The placement gets a red warning until it is sorted out.",
+      "ok": "Place anyway",
+      "cancel": "Cancel"
+    },
+    "qualifications": {
+      "open": "Qualifications",
+      "title": "Qualifications for {name}",
+      "intro": "Applies to this bar. Gives no verv or penguin points. A qualification given in Skjenkegruppen is changed there.",
+      "none": "None",
+      "in_training": "Training",
+      "approved": "Approved",
       "close": "Close"
     }
   }

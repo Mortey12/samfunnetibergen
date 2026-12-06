@@ -256,6 +256,10 @@ export type PoolContext = {
   kind: BoardPlace["place_kind"]
   // Place kinds someone already on the shift takes trainees for.
   trainedOnShift: string[]
+  // Whom the engine suggests for this place, planning the whole week at once.
+  suggested?: number | null
+  // Every shift of the week, to count each person's other options.
+  weekShiftIds?: number[]
 } | null
 
 const ANSWER_RANK: Record<string, number> = { want: 0, can: 1, cannot: 3 }
@@ -278,7 +282,10 @@ function compareKeys(a: (number | string)[], b: (number | string)[]): number {
  * place before those who cannot, then the bar's own, then want, can, no
  * answer, and cannot or a week off; within that, someone in
  * training for the kind first when someone on the shift trains them, then
- * fewer shifts this week and this month. Names break ties.
+ * whoever has the fewest other shifts they want or can take this week, then
+ * fewer shifts this week and this month. Names break ties. The engine's choice
+ * for the place comes first of all: it has weighed the whole week, so the one
+ * who can only this day gets it before the one who can other days too.
  */
 export function rankPool(
   pool: PoolMember[],
@@ -303,16 +310,55 @@ export function rankPool(
       member.qualifications[context.kind] === "in_training" || onTrialHere
     const answer = member.wishes[String(context.shiftId)]
     return [
+      member.volunteer_id === context.suggested ? 0 : 1,
       qualified ? 0 : 1,
       member.member_of === groupId ? 0 : 1,
       member.week_off ? 3 : (ANSWER_RANK[answer ?? ""] ?? 2),
       trainee && context.trainedOnShift.includes(context.kind) ? 0 : 1,
+      otherOptions(member, context.weekShiftIds ?? [], [context.shiftId]),
       member.shifts_this_week,
       member.shifts_this_month,
       member.name.toLocaleLowerCase("nb"),
     ]
   }
   return [...pool].sort((a, b) => compareKeys(key(a), key(b)))
+}
+
+/**
+ * How many other shifts of the week someone said they want or can take: the
+ * fewer, the more this shift matters for them.
+ */
+export function otherOptions(
+  member: PoolMember,
+  weekShiftIds: number[],
+  exclude: number[],
+): number {
+  if (member.week_off) return 0
+  return weekShiftIds.filter(id => {
+    if (exclude.includes(id)) return false
+    const answer = member.wishes[String(id)]
+    return answer === "want" || answer === "can"
+  }).length
+}
+
+/**
+ * The other days of the week someone wants to work, for "Vil også: tir, tor".
+ */
+export function otherWantDays(
+  member: PoolMember,
+  shifts: BoardShift[],
+  exclude: number[],
+): string[] {
+  if (member.week_off) return []
+  const days = shifts
+    .filter(
+      s =>
+        !s.cancelled &&
+        !exclude.includes(s.shift_id) &&
+        member.wishes[String(s.shift_id)] === "want",
+    )
+    .map(s => osloDay(s.starts_at))
+  return [...new Set(days)].sort()
 }
 
 /** The best answer someone gave for any of the given shifts, or null. */
@@ -332,16 +378,19 @@ export function dayAnswer(
 /**
  * The pool for one day, when the leader picks a day before a place: the bar's
  * own people first, then by their answer for the day's shifts (want, can, no
- * answer, cannot or week off), then fewest shifts this week.
+ * answer, cannot or week off), then the fewest other days they want or can
+ * take, then fewest shifts this week.
  */
 export function rankByDay(
   pool: PoolMember[],
   shiftIds: number[],
   groupId: number,
+  weekShiftIds: number[] = [],
 ): PoolMember[] {
   const key = (member: PoolMember): (number | string)[] => [
     member.member_of === groupId ? 0 : 1,
     member.week_off ? 3 : (ANSWER_RANK[dayAnswer(member, shiftIds) ?? ""] ?? 2),
+    otherOptions(member, weekShiftIds, shiftIds),
     member.shifts_this_week,
     member.name.toLocaleLowerCase("nb"),
   ]
@@ -403,11 +452,9 @@ export function placeFit(
   }
   const replaces = place.placements.find(p => p.absent)?.name ?? null
   const missing = member.missing_courses
-  // A course a leader may not override makes the place as poor as a refusal;
-  // one they may override is only a note.
-  const blocked = missing.some(c => !c.leader_may_override)
+  // A missing course is shown, and the leader confirms it when placing.
   const tone =
-    notes.length > 0 || blocked
+    notes.length > 0
       ? "poor"
       : answer === "want" && missing.length === 0
         ? "good"

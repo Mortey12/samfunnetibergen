@@ -148,6 +148,42 @@ export async function setTakesTrainees(input: {
   )
 }
 
+/**
+ * Starts training or approves a qualification on the group, without a verv:
+ * Personal keeps qualifications apart from verv and penguin points.
+ */
+export async function setQualification(input: {
+  groupId: number
+  volunteerId: number
+  placeKind: "skiftleder" | "skjenker" | "kokk"
+  status: "in_training" | "approved"
+}): Promise<ActionResult> {
+  if (!positive(input.groupId) || !positive(input.volunteerId)) return invalid()
+  return result(
+    await callShifts(
+      `/groups/${input.groupId}/volunteers/${input.volunteerId}/qualifications/${input.placeKind}`,
+      null,
+      { method: "PUT", body: { status: input.status } },
+    ),
+  )
+}
+
+/** Stops training or takes an approval away, on the group. */
+export async function removeQualification(input: {
+  groupId: number
+  volunteerId: number
+  placeKind: "skiftleder" | "skjenker" | "kokk"
+}): Promise<ActionResult> {
+  if (!positive(input.groupId) || !positive(input.volunteerId)) return invalid()
+  return result(
+    await callShifts(
+      `/groups/${input.groupId}/volunteers/${input.volunteerId}/qualifications/${input.placeKind}`,
+      null,
+      { method: "DELETE" },
+    ),
+  )
+}
+
 // Read by the page (app/[locale]/skiftlista/page.tsx); a "use server" file may only export
 // async functions.
 const LAST_BAR_COOKIE = "skiftlista_bar"

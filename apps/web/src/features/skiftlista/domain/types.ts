@@ -105,7 +105,6 @@ export const poolMemberSchema = z.object({
       z.object({
         course_id: z.number(),
         name: z.string(),
-        leader_may_override: z.boolean(),
       }),
     )
     .default([]),

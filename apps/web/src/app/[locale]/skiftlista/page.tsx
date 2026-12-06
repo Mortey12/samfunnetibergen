@@ -68,6 +68,7 @@ export default async function SkiftlistaPage({
       />
       <Board
         pool={load.pool}
+        hints={load.hints}
         suggestions={load.suggestions}
         today={today}
         week={load.week}

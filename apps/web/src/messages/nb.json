@@ -898,7 +898,6 @@
       "publish": "Publiser uka",
       "unpublish": "Sett tilbake til utkast",
       "remove": "Fjern {name}",
-      "placeAnyway": "Plasser likevel",
       "cancel": "Avbryt",
       "working": "Lagrer …",
       "clearChoice": "Fjern valg",
@@ -924,7 +923,8 @@
         "notQualified": "Ikke godkjent for plassen",
         "onlySkiftleder": "Bare godkjente skiftledere"
       },
-      "missingCourse": "Mangler {name}"
+      "missingCourse": "Mangler {name}",
+      "wants": "Vil ha skiftet:"
     },
     "kinds": {
       "skiftleder": "Skiftleder",
@@ -965,7 +965,9 @@
       "missingCourses": "Mangler {names}",
       "showDay": "Vis svarene for {day}",
       "sortedByDay": "Sortert etter svar for {day}.",
-      "clearDay": "Fjern dag"
+      "clearDay": "Fjern dag",
+      "suggestedHere": "Foreslått her",
+      "alsoWants": "Vil også: {days}"
     },
     "warnings": {
       "prerequisite_overridden": "Kurs overstyrt",
@@ -976,10 +978,11 @@
       "shift_uncovered": "{reason, select, nobody {Ingen på skiftet} alone {Alene på skiftet} other {Ingen skiftleder}}",
       "wished_cannot": "{week_off, select, true {Har fri denne uka} other {Svarte kan ikke}}",
       "no_longer_allowed": "Ikke lenger tillatt",
-      "unapproved_skiftleder": "Skiftleder uten godkjenning",
       "birth_date_missing": "Fødselsdato mangler",
       "unknown": "Advarsel",
-      "no_trainer_on_shift": "{place_kind, select, skiftleder {Ingen tar opplæring av skiftleder} other {Ingen tar opplæring av nye}}"
+      "no_trainer_on_shift": "{place_kind, select, skiftleder {Ingen tar opplæring av skiftleder} other {Ingen tar opplæring av nye}}",
+      "not_qualified": "{place_kind, select, skiftleder {Ikke godkjent skiftleder} kokk {Ikke kokk} other {Ikke godkjent for plassen}}",
+      "outside_pool": "Utenfor gruppen"
     },
     "errors": {
       "login_required": "Du er logget ut. Logg inn igjen.",
@@ -1004,7 +1007,7 @@
       "place_kind_not_allowed": "Denne plassen kan ikke endres her.",
       "invalid_input": "Noe i forespørselen var feil.",
       "generic": "Noe gikk galt. Prøv igjen.",
-      "overridable": "Du kan plassere personen likevel. Det vises som en advarsel til det er ordnet."
+      "qualificationElsewhere": "Kvalifikasjonen er gitt i en gruppe over denne, for eksempel Skjenkegruppen. Endre den der."
     },
     "roles": {
       "trainee": "Opplæring",
@@ -1026,6 +1029,24 @@
       "sent": "Takk! Meldingen er sendt.",
       "failed": "Fikk ikke sendt meldingen. Prøv igjen.",
       "empty": "Skriv hva som skjedde først.",
+      "close": "Lukk"
+    },
+    "confirm": {
+      "title": "Sette inn likevel?",
+      "intro": "{name} oppfyller ikke alt plassen krever:",
+      "notQualified": "Ikke godkjent eller i opplæring som {kind}.",
+      "missingCourse": "Mangler {name}.",
+      "after": "Plasseringen får en rød advarsel til det er ordnet.",
+      "ok": "Sett inn likevel",
+      "cancel": "Avbryt"
+    },
+    "qualifications": {
+      "open": "Kvalifikasjoner",
+      "title": "Kvalifikasjoner for {name}",
+      "intro": "Gjelder denne baren. Gir ikke verv eller pingvinpoeng. En kvalifikasjon gitt i Skjenkegruppen endres der.",
+      "none": "Ingen",
+      "in_training": "Opplæring",
+      "approved": "Godkjent",
       "close": "Lukk"
     }
   }

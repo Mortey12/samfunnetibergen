@@ -7,6 +7,8 @@ import {
   filterPool,
   isoWeekNumber,
   needsTrainingShift,
+  otherOptions,
+  otherWantDays,
   parseWeek,
   placeFit,
   rankByDay,
@@ -472,24 +474,15 @@ describe("placeFit and courses", () => {
   const day = shift(21, "Dagskift", "2026-12-14T10:30:00Z", [[], []])
   const skjenkerPlace = day.places[1]
 
-  it("says which course is missing, and is poor only when it cannot be overridden", () => {
-    const overridable = member("Eira", {
+  it("says which course is missing; the leader confirms it when placing", () => {
+    const missing = member("Eira", {
       wishes: { "21": "want" },
-      missing_courses: [
-        { course_id: 1, name: "Brannkurs", leader_may_override: true },
-      ],
+      missing_courses: [{ course_id: 1, name: "Brannkurs" }],
     })
-    expect(placeFit(overridable, day, skjenkerPlace)).toMatchObject({
+    expect(placeFit(missing, day, skjenkerPlace)).toMatchObject({
       tone: "ok",
       missingCourses: ["Brannkurs"],
     })
-    const blocked = member("Eira", {
-      wishes: { "21": "want" },
-      missing_courses: [
-        { course_id: 2, name: "Barkurs", leader_may_override: false },
-      ],
-    })
-    expect(placeFit(blocked, day, skjenkerPlace).tone).toBe("poor")
   })
 })
 
@@ -518,6 +511,43 @@ describe("rankByDay", () => {
       "Off",
       "Other bar",
     ])
+  })
+})
+
+describe("the whole week in the pool", () => {
+  // WEEK has shift 1 and 2 on Monday 14th and shift 3 on Tuesday 15th.
+  const weekIds = [1, 2, 3]
+  const onlyMonday = member("Ada", { wishes: { "1": "want" } })
+  const alsoTuesday = member("Bo", { wishes: { "1": "want", "3": "want" } })
+
+  it("counts the other shifts someone wants or can take", () => {
+    expect(otherOptions(onlyMonday, weekIds, [1])).toBe(0)
+    expect(otherOptions(alsoTuesday, weekIds, [1])).toBe(1)
+    expect(otherWantDays(alsoTuesday, WEEK.shifts, [1])).toEqual(["2026-12-15"])
+    expect(otherWantDays(onlyMonday, WEEK.shifts, [1])).toEqual([])
+  })
+
+  it("puts whoever can only this shift first, and the engine's choice before all", () => {
+    const context = {
+      shiftId: 1,
+      kind: "skjenker" as const,
+      trainedOnShift: [],
+      weekShiftIds: weekIds,
+    }
+    expect(
+      rankPool([alsoTuesday, onlyMonday], context, 7).map(m => m.name),
+    ).toEqual(["Ada", "Bo"])
+    expect(
+      rankPool([onlyMonday, alsoTuesday], { ...context, suggested: 2 }, 7).map(
+        m => m.name,
+      ),
+    ).toEqual(["Bo", "Ada"])
+  })
+
+  it("does the same for a chosen day", () => {
+    expect(
+      rankByDay([alsoTuesday, onlyMonday], [1, 2], 7, weekIds).map(m => m.name),
+    ).toEqual(["Ada", "Bo"])
   })
 })
 

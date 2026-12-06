@@ -15,6 +15,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { selectionControlVariants } from "@/components/ui/selection-control"
 import { Tag } from "@/components/ui/tag"
 import { Textarea } from "@/components/ui/textarea"
@@ -27,6 +28,8 @@ import {
   placeVolunteer,
   rememberBar,
   removePlacement,
+  removeQualification,
+  setQualification,
   setTakesTrainees,
   setWeekState,
 } from "../actions/board"
@@ -40,6 +43,7 @@ import {
   needsTrainingShift,
   osloDay,
   osloTime,
+  otherWantDays,
   type PoolFilter,
   placeFit,
   rankByDay,
@@ -62,22 +66,21 @@ type Selected = { place: BoardPlace; shift: BoardShift }
 type Failure = {
   code: string
   data: Record<string, unknown>
-  retry?: () => void
+}
+
+// A refusal a leader may confirm, as Personal sends it in confirmation_required.
+type Reason = { code: string; data: Record<string, unknown> }
+
+type Confirm = {
+  name: string
+  reasons: Reason[]
+  confirm: () => void
 }
 
 const card = "rounded-base border-2 border-border bg-card shadow-shadow"
 // The design system has no yellow tag; warnings use the orange secondary
 // colour so they read differently from the red problems.
 const warningTag = "border-secondary bg-secondary text-secondary-foreground"
-
-function overridable(failure: ActionResult): boolean {
-  return (
-    !failure.ok &&
-    (failure.code === "not_qualified" ||
-      failure.code === "prerequisite_not_met") &&
-    failure.data.leader_may_override === true
-  )
-}
 
 function daysUntil(day: string, today: string): number {
   const ms = Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)
@@ -88,11 +91,14 @@ export function Board({
   week,
   pool,
   suggestions,
+  hints,
   today,
 }: {
   week: BoardWeek
   pool: PoolMember[]
   suggestions: Suggestion[] | null
+  // The engine's suggestions for the week, for ranking the pool.
+  hints: Suggestion[]
   today: string
 }) {
   const t = useTranslations("Skiftlista")
@@ -103,6 +109,9 @@ export function Board({
   // The person chosen first, when a leader starts from the pool.
   const [chosen, setChosen] = useState<number | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+  // The person whose qualifications are being changed.
+  const [qualifying, setQualifying] = useState<number | null>(null)
   const [filters, setFilters] = useState<PoolFilter[]>([])
   const [search, setSearch] = useState("")
   const [pending, startTransition] = useTransition()
@@ -147,6 +156,8 @@ export function Board({
     [pool],
   )
   const chosenMember = chosen === null ? undefined : members.get(chosen)
+  const qualifyingMember =
+    qualifying === null ? undefined : members.get(qualifying)
   const suggestedFor = useMemo(
     () => new Map((suggestions ?? []).map(s => [s.place_id, s])),
     [suggestions],
@@ -157,9 +168,23 @@ export function Board({
         .map(s => s.shift_id)
     : []
   const filteredPool = filterPool(pool, filters, search)
+  const weekShiftIds = week.shifts
+    .filter(s => !s.cancelled)
+    .map(s => s.shift_id)
+  // The engine's choice for the chosen place.
+  const suggestedHere = selected
+    ? (hints.find(h => h.place_id === selected.place.place_id)?.volunteer_id ??
+      null)
+    : null
+  // The shifts the pool is answering for: the chosen place's, or the day's.
+  const contextShiftIds = selected
+    ? [selected.shift.shift_id]
+    : day
+      ? dayShiftIds
+      : []
   const visiblePool =
     day && !selected
-      ? rankByDay(filteredPool, dayShiftIds, week.group_id)
+      ? rankByDay(filteredPool, dayShiftIds, week.group_id, weekShiftIds)
       : rankPool(
           filteredPool,
           selected
@@ -171,10 +196,16 @@ export function Board({
                     .filter(p => !p.absent)
                     .flatMap(p => members.get(p.volunteer_id)?.trains ?? []),
                 ),
+                suggested: suggestedHere,
+                weekShiftIds,
               }
             : null,
           week.group_id,
         )
+  const weekdayLabel = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    timeZone: "UTC",
+  })
   const dayLabel = new Intl.DateTimeFormat(locale, {
     weekday: "short",
     day: "numeric",
@@ -190,7 +221,8 @@ export function Board({
 
   function run(
     action: () => Promise<ActionResult>,
-    retry?: () => void,
+    // When Personal asks the leader to confirm: who, and how to place them anyway.
+    confirmAs?: { name: string; confirm: () => void },
     keepSelected = false,
   ) {
     setFailure(null)
@@ -201,12 +233,13 @@ export function Board({
           setSelected(null)
           setChosen(null)
         }
-      } else {
-        setFailure({
-          code: answer.code,
-          data: answer.data,
-          retry: overridable(answer) ? retry : undefined,
+      } else if (answer.code === "confirmation_required" && confirmAs) {
+        setConfirm({
+          ...confirmAs,
+          reasons: (answer.data.reasons as Reason[] | undefined) ?? [],
         })
+      } else {
+        setFailure({ code: answer.code, data: answer.data })
       }
       router.refresh()
     })
@@ -221,7 +254,42 @@ export function Board({
           override,
           version: week.version,
         }),
-      () => placeOn(placeId, volunteerId, true),
+      {
+        name: members.get(volunteerId)?.name ?? "",
+        confirm: () => placeOn(placeId, volunteerId, true),
+      },
+    )
+  }
+
+  // A refusal as text. A missing course is named, from the pool.
+  function reasonText(reason: Reason): string {
+    if (reason.code === "prerequisite_not_met") {
+      const course = pool
+        .flatMap(m => m.missing_courses)
+        .find(c => c.course_id === reason.data.course_id)
+      if (course) return t("confirm.missingCourse", { name: course.name })
+    }
+    if (reason.code === "not_qualified") {
+      return t("confirm.notQualified", {
+        kind: t(`kinds.${String(reason.data.place_kind)}`),
+      })
+    }
+    return t.has(`errors.${reason.code}`)
+      ? t(`errors.${reason.code}`, reason.data as Record<string, string>)
+      : t("errors.generic")
+  }
+
+  // People who want a shift and are not on it: in a published week, those who
+  // asked for it in the app.
+  function wantsShift(shift: BoardShift): PoolMember[] {
+    const onShift = new Set(
+      shift.places.flatMap(place => place.placements.map(p => p.volunteer_id)),
+    )
+    return pool.filter(
+      m =>
+        m.wishes[String(shift.shift_id)] === "want" &&
+        !m.week_off &&
+        !onShift.has(m.volunteer_id),
     )
   }
 
@@ -285,6 +353,25 @@ export function Board({
         >
           <span className="flex flex-col">
             <span className="font-heading">{member.name}</span>
+            {suggestedHere === member.volunteer_id && (
+              <Tag
+                className="w-fit text-xs normal-case tracking-normal"
+                variant="outline"
+              >
+                {t("pool.suggestedHere")}
+              </Tag>
+            )}
+            {contextShiftIds.length > 0 &&
+              otherWantDays(member, week.shifts, contextShiftIds).length >
+                0 && (
+                <span className="text-xs text-foreground-muted">
+                  {t("pool.alsoWants", {
+                    days: otherWantDays(member, week.shifts, contextShiftIds)
+                      .map(d => weekdayLabel.format(new Date(`${d}T12:00:00Z`)))
+                      .join(", "),
+                  })}
+                </span>
+              )}
             <span className="text-xs text-foreground-muted">
               {member.trial
                 ? `${t("pool.trial", { days: daysUntil(member.trial.ends_on, today) })} · ${
@@ -355,14 +442,24 @@ export function Board({
             )
           }
         />
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => setQualifying(member.volunteer_id)}
+          className="mt-1 text-xs text-foreground-muted underline underline-offset-2 hover:text-foreground"
+        >
+          {t("qualifications.open")}
+        </button>
       </li>
     )
   }
 
   const errorText = failure
-    ? t.has(`errors.${failure.code}`)
-      ? t(`errors.${failure.code}`, failure.data as Record<string, string>)
-      : t("errors.generic")
+    ? failure.code === "not_found" && failure.data.kind === "Qualification"
+      ? t("errors.qualificationElsewhere")
+      : t.has(`errors.${failure.code}`)
+        ? t(`errors.${failure.code}`, failure.data as Record<string, string>)
+        : t("errors.generic")
     : null
 
   return (
@@ -501,21 +598,46 @@ export function Board({
         <Alert variant="destructive">
           <AlertDescription>
             <p>{errorText}</p>
-            {failure.retry && (
-              <>
-                <p>{t("errors.overridable")}</p>
-                <Button
-                  disabled={pending}
-                  onClick={failure.retry}
-                  size="sm"
-                  variant="neutral"
-                >
-                  {t("actions.placeAnyway")}
-                </Button>
-              </>
-            )}
           </AlertDescription>
         </Alert>
+      )}
+      {confirm && (
+        <ConfirmPlacement
+          name={confirm.name}
+          reasons={confirm.reasons.map(reasonText)}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            const go = confirm.confirm
+            setConfirm(null)
+            go()
+          }}
+        />
+      )}
+      {qualifyingMember && (
+        <QualificationsDialog
+          disabled={pending}
+          member={qualifyingMember}
+          onClose={() => setQualifying(null)}
+          onChange={(kind, status) =>
+            run(
+              () =>
+                status === "none"
+                  ? removeQualification({
+                      groupId: week.group_id,
+                      volunteerId: qualifyingMember.volunteer_id,
+                      placeKind: kind,
+                    })
+                  : setQualification({
+                      groupId: week.group_id,
+                      volunteerId: qualifyingMember.volunteer_id,
+                      placeKind: kind,
+                      status,
+                    }),
+              undefined,
+              true,
+            )
+          }
+        />
       )}
       {pending && (
         <p aria-live="polite" className="text-foreground-muted">
@@ -778,6 +900,45 @@ export function Board({
                       <span className="text-xs text-foreground-muted">
                         {t("board.answers", shift.wish_counts)}
                       </span>
+                      {week.state === "published" &&
+                        !shift.cancelled &&
+                        wantsShift(shift).length > 0 && (
+                          <div className="flex flex-col gap-1">
+                            <span className="text-xs font-heading">
+                              {t("board.wants")}
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {wantsShift(shift).map(m => (
+                                <button
+                                  key={m.volunteer_id}
+                                  type="button"
+                                  disabled={pending}
+                                  aria-pressed={chosen === m.volunteer_id}
+                                  aria-label={t("pool.choosePerson", {
+                                    name: m.name,
+                                  })}
+                                  onClick={() =>
+                                    setChosen(
+                                      chosen === m.volunteer_id
+                                        ? null
+                                        : m.volunteer_id,
+                                    )
+                                  }
+                                  className={cn(
+                                    selectionControlVariants({
+                                      selected: chosen === m.volunteer_id,
+                                      size: "none",
+                                      appearance: "soft",
+                                    }),
+                                    "px-2 py-0.5 text-xs",
+                                  )}
+                                >
+                                  {m.name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       {chosenMember && (
                         <span className="text-xs font-heading">
                           {t("board.answerOf", {
@@ -1012,6 +1173,130 @@ function TrainsToggles({
  * Kvarteret Personal, which makes a Linear issue, as the site's other
  * feedback does.
  */
+const dialogClass =
+  "m-auto w-full max-w-md rounded-sm border-2 border-border bg-background p-0 text-foreground shadow-lg backdrop:bg-black/50"
+
+/** A modal <dialog>, opened when it mounts, like the booking form's terms. */
+function useModal(onClose: () => void) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+    // Escape closes the dialog; tell the board.
+    dialog?.addEventListener("close", onClose)
+    return () => dialog?.removeEventListener("close", onClose)
+  }, [onClose])
+  return ref
+}
+
+/** Asks the leader before placing someone the rules would refuse. */
+function ConfirmPlacement({
+  name,
+  reasons,
+  onConfirm,
+  onCancel,
+}: {
+  name: string
+  reasons: string[]
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const t = useTranslations("Skiftlista.confirm")
+  const ref = useModal(onCancel)
+  return (
+    <dialog aria-labelledby="confirm-title" className={dialogClass} ref={ref}>
+      <div className="flex flex-col gap-4 p-6">
+        <h2 id="confirm-title" className="font-heading text-xl">
+          {t("title")}
+        </h2>
+        <p>{t("intro", { name })}</p>
+        <ul className="list-disc pl-5">
+          {reasons.map(reason => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+        <p className="text-sm text-foreground-muted">{t("after")}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={onCancel} size="sm" variant="neutral">
+            {t("cancel")}
+          </Button>
+          <Button autoFocus onClick={onConfirm} size="sm">
+            {t("ok")}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+type QualificationChoice = "none" | "in_training" | "approved"
+const QUALIFICATION_KINDS = ["skjenker", "skiftleder", "kokk"] as const
+
+/**
+ * Gives, approves or removes a qualification on this bar, without a verv and
+ * so without penguin points: for example kokk for someone who was a chef and
+ * now works in a bar.
+ */
+function QualificationsDialog({
+  member,
+  disabled,
+  onChange,
+  onClose,
+}: {
+  member: PoolMember
+  disabled: boolean
+  onChange: (
+    kind: (typeof QUALIFICATION_KINDS)[number],
+    status: QualificationChoice,
+  ) => void
+  onClose: () => void
+}) {
+  const t = useTranslations("Skiftlista")
+  const ref = useModal(onClose)
+  return (
+    <dialog
+      aria-labelledby="qualifications-title"
+      className={dialogClass}
+      ref={ref}
+    >
+      <div className="flex flex-col gap-4 p-6">
+        <h2 id="qualifications-title" className="font-heading text-xl">
+          {t("qualifications.title", { name: member.name })}
+        </h2>
+        <p className="text-sm text-foreground-muted">
+          {t("qualifications.intro")}
+        </p>
+        {QUALIFICATION_KINDS.map(kind => (
+          <div key={kind} className="flex flex-col gap-1">
+            <span id={`q-${kind}`} className="font-heading">
+              {t(`kinds.${kind}`)}
+            </span>
+            <SegmentedControl<QualificationChoice>
+              aria-labelledby={`q-${kind}`}
+              onValueChange={value => {
+                if (!disabled) onChange(kind, value)
+              }}
+              options={(["none", "in_training", "approved"] as const).map(
+                value => ({
+                  value,
+                  label: t(`qualifications.${value}`),
+                  disabled,
+                }),
+              )}
+              value={member.qualifications[kind] ?? "none"}
+            />
+          </div>
+        ))}
+        <div className="flex justify-end">
+          <Button onClick={onClose} size="sm" variant="neutral">
+            {t("qualifications.close")}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
 function ReportProblem({ page, onDone }: { page: string; onDone: () => void }) {
   const t = useTranslations("Skiftlista.report")
   const [message, setMessage] = useState("")

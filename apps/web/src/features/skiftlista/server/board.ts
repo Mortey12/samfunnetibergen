@@ -25,7 +25,10 @@ export type BoardLoad =
       group: ShiftGroup
       week: BoardWeek
       pool: PoolMember[]
+      // Shown on the board after "Lag forslag".
       suggestions: Suggestion[] | null
+      // Always read: the pool puts the engine's choice for a place first.
+      hints: Suggestion[]
     }
 
 function failure(code: string): BoardLoad {
@@ -36,8 +39,9 @@ function failure(code: string): BoardLoad {
 
 /**
  * Everything the board needs for one bar and week, read as the logged-in
- * leader. Suggestions are only asked for when the leader pressed "Lag
- * forslag", since the engine does real work.
+ * leader. The engine's suggestions are always read, so the pool can put its
+ * choice for a place first, since it plans the whole week at once; they are
+ * shown on the board only when the leader pressed "Lag forslag".
  */
 export async function loadBoard({
   groupId,
@@ -59,9 +63,7 @@ export async function loadBoard({
   const [board, pool, suggestions] = await Promise.all([
     callShifts(base, weekSchema),
     callShifts(`${base}/pool`, z.array(poolMemberSchema)),
-    withSuggestions
-      ? callShifts(`${base}/suggestions`, z.array(suggestionSchema))
-      : Promise.resolve(null),
+    callShifts(`${base}/suggestions`, z.array(suggestionSchema)),
   ])
   if (!board.ok) return failure(board.code)
   if (!pool.ok) return failure(pool.code)
@@ -71,6 +73,7 @@ export async function loadBoard({
     group,
     week: board.data,
     pool: pool.data,
-    suggestions: suggestions?.ok ? suggestions.data : null,
+    suggestions: withSuggestions && suggestions.ok ? suggestions.data : null,
+    hints: suggestions.ok ? suggestions.data : [],
   }
 }
