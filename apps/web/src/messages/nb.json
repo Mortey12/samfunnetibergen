@@ -962,7 +962,10 @@
       "noTrainerHere": "Ingen trener på dette skiftet",
       "chosenPerson": "Valgt: {name}. Trykk på en ledig plass for å sette inn.",
       "choosePerson": "Velg {name}",
-      "missingCourses": "Mangler {names}"
+      "missingCourses": "Mangler {names}",
+      "showDay": "Vis svarene for {day}",
+      "sortedByDay": "Sortert etter svar for {day}.",
+      "clearDay": "Fjern dag"
     },
     "warnings": {
       "prerequisite_overridden": "Kurs overstyrt",

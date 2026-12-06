@@ -31,6 +31,7 @@ import {
 import {
   addDays,
   buildGrid,
+  dayAnswer,
   filterPool,
   isFree,
   isoWeekNumber,
@@ -39,6 +40,7 @@ import {
   osloTime,
   type PoolFilter,
   placeFit,
+  rankByDay,
   rankPool,
   summarize,
   trainingRoles,
@@ -103,6 +105,8 @@ export function Board({
   const [search, setSearch] = useState("")
   const [pending, startTransition] = useTransition()
   const [reportOpen, setReportOpen] = useState(false)
+  // A day picked in the header: the pool is sorted by the answers for that day.
+  const [day, setDay] = useState<string | null>(null)
 
   // The board opens on this bar next time, unless the leader has their own.
   useEffect(() => {
@@ -143,21 +147,30 @@ export function Board({
     () => new Map((suggestions ?? []).map(s => [s.place_id, s])),
     [suggestions],
   )
-  const visiblePool = rankPool(
-    filterPool(pool, filters, search),
-    selected
-      ? {
-          shiftId: selected.shift.shift_id,
-          kind: selected.place.place_kind,
-          trainedOnShift: selected.shift.places.flatMap(place =>
-            place.placements
-              .filter(p => !p.absent)
-              .flatMap(p => members.get(p.volunteer_id)?.trains ?? []),
-          ),
-        }
-      : null,
-    week.group_id,
-  )
+  const dayShiftIds = day
+    ? week.shifts
+        .filter(s => !s.cancelled && osloDay(s.starts_at) === day)
+        .map(s => s.shift_id)
+    : []
+  const filteredPool = filterPool(pool, filters, search)
+  const visiblePool =
+    day && !selected
+      ? rankByDay(filteredPool, dayShiftIds, week.group_id)
+      : rankPool(
+          filteredPool,
+          selected
+            ? {
+                shiftId: selected.shift.shift_id,
+                kind: selected.place.place_kind,
+                trainedOnShift: selected.shift.places.flatMap(place =>
+                  place.placements
+                    .filter(p => !p.absent)
+                    .flatMap(p => members.get(p.volunteer_id)?.trains ?? []),
+                ),
+              }
+            : null,
+          week.group_id,
+        )
   const dayLabel = new Intl.DateTimeFormat(locale, {
     weekday: "short",
     day: "numeric",
@@ -232,7 +245,9 @@ export function Board({
   function renderMember(member: PoolMember) {
     const answer = selected
       ? member.wishes[String(selected.shift.shift_id)]
-      : undefined
+      : day
+        ? (dayAnswer(member, dayShiftIds) ?? undefined)
+        : undefined
     return (
       <li key={member.volunteer_id}>
         <button
@@ -302,9 +317,9 @@ export function Board({
               </span>
             )}
           </span>
-          {selected && (
+          {(selected || day) && (
             <Tag
-              className="normal-case tracking-normal"
+              className="shrink-0 whitespace-nowrap normal-case tracking-normal"
               variant={
                 answer === "cannot"
                   ? "destructive"
@@ -502,21 +517,36 @@ export function Board({
         </p>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         {week.shifts.length === 0 ? (
           <p className="text-foreground-muted">{t("board.noShifts")}</p>
         ) : (
           <div className="overflow-x-auto">
             <div
-              className="grid min-w-[40rem] gap-2"
+              className="grid min-w-[40rem] gap-x-2 gap-y-2"
               style={{
                 gridTemplateColumns: `repeat(${grid.days.length}, minmax(0, 1fr))`,
               }}
             >
-              {grid.days.map(day => (
-                <div key={day} className="px-1 font-heading">
-                  {dayLabel.format(new Date(`${day}T12:00:00Z`))}
-                </div>
+              {grid.days.map(d => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={day === d}
+                  aria-label={t("pool.showDay", {
+                    day: dayLabel.format(new Date(`${d}T12:00:00Z`)),
+                  })}
+                  onClick={() => setDay(day === d ? null : d)}
+                  className={cn(
+                    "cursor-pointer rounded-base px-2 py-1 text-left font-heading transition-colors hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-primary",
+                    {
+                      "bg-secondary text-secondary-foreground hover:bg-secondary":
+                        day === d,
+                    },
+                  )}
+                >
+                  {dayLabel.format(new Date(`${d}T12:00:00Z`))}
+                </button>
               ))}
               {grid.rows.map(row => (
                 <RowCells
@@ -524,6 +554,7 @@ export function Board({
                   title={row.title}
                   days={grid.days}
                   cells={row.cells}
+                  activeDay={day}
                 >
                   {(shift: BoardShift) => (
                     <div
@@ -759,16 +790,37 @@ export function Board({
           </div>
         )}
 
-        <aside className={cn(card, "flex flex-col gap-4 p-4")}>
+        {/* Beside the board the pool stays in view and only its list scrolls,
+            so the bottom of the pool is reached without scrolling the page. */}
+        <aside
+          className={cn(
+            card,
+            "flex max-h-[36rem] min-h-0 flex-col gap-4 p-4 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:self-start",
+            { "border-secondary": day !== null && !selected },
+          )}
+        >
           <h2 className="font-heading text-2xl">{t("pool.title")}</h2>
-          <p className="text-sm text-foreground-muted">
-            {selected
-              ? t("pool.selected", {
-                  shift: `${selected.shift.title} ${osloTime(selected.shift.starts_at)}`,
-                  kind: t(`kinds.${selected.place.place_kind}`),
-                })
-              : t("pool.pickPlace")}
-          </p>
+          {day && !selected ? (
+            <div className="flex items-start justify-between gap-2 rounded-base bg-secondary/30 p-2 text-sm">
+              <span>
+                {t("pool.sortedByDay", {
+                  day: dayLabel.format(new Date(`${day}T12:00:00Z`)),
+                })}
+              </span>
+              <Button size="sm" variant="neutral" onClick={() => setDay(null)}>
+                {t("pool.clearDay")}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-foreground-muted">
+              {selected
+                ? t("pool.selected", {
+                    shift: `${selected.shift.title} ${osloTime(selected.shift.starts_at)}`,
+                    kind: t(`kinds.${selected.place.place_kind}`),
+                  })
+                : t("pool.pickPlace")}
+            </p>
+          )}
           <Input
             aria-label={t("pool.search")}
             onChange={event => setSearch(event.target.value)}
@@ -783,35 +835,37 @@ export function Board({
             size="default"
             value={filters}
           />
-          {needsShift.length > 0 && (
+          <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+            {needsShift.length > 0 && (
+              <section
+                aria-labelledby="needs-shift"
+                className="flex flex-col gap-2"
+              >
+                <h3 id="needs-shift" className="font-heading">
+                  {t("pool.needsShift")}
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {needsShift.map(renderMember)}
+                </ul>
+              </section>
+            )}
             <section
-              aria-labelledby="needs-shift"
+              aria-labelledby="everyone-else"
               className="flex flex-col gap-2"
             >
-              <h3 id="needs-shift" className="font-heading">
-                {t("pool.needsShift")}
-              </h3>
+              {needsShift.length > 0 && (
+                <h3 id="everyone-else" className="font-heading">
+                  {t("pool.others")}
+                </h3>
+              )}
               <ul className="flex flex-col gap-2">
-                {needsShift.map(renderMember)}
+                {visiblePool.length === 0 && (
+                  <li className="text-foreground-muted">{t("pool.empty")}</li>
+                )}
+                {others.map(renderMember)}
               </ul>
             </section>
-          )}
-          <section
-            aria-labelledby="everyone-else"
-            className="flex flex-col gap-2"
-          >
-            {needsShift.length > 0 && (
-              <h3 id="everyone-else" className="font-heading">
-                {t("pool.others")}
-              </h3>
-            )}
-            <ul className="flex flex-col gap-2">
-              {visiblePool.length === 0 && (
-                <li className="text-foreground-muted">{t("pool.empty")}</li>
-              )}
-              {others.map(renderMember)}
-            </ul>
-          </section>
+          </div>
         </aside>
       </div>
     </div>
@@ -822,11 +876,13 @@ function RowCells({
   title,
   days,
   cells,
+  activeDay,
   children,
 }: {
   title: string
   days: string[]
   cells: BoardShift[][]
+  activeDay: string | null
   children: (shift: BoardShift) => ReactNode
 }) {
   return (
@@ -834,7 +890,12 @@ function RowCells({
       {/* The row's name as a heading across the days, so the days get the width. */}
       <div className="col-span-full pt-3 font-heading text-lg">{title}</div>
       {days.map((day, i) => (
-        <div key={`${title}-${day}`} className="flex flex-col gap-2">
+        <div
+          key={`${title}-${day}`}
+          className={cn("flex flex-col gap-2 rounded-base", {
+            "bg-secondary/30 outline-4 outline-secondary/30": day === activeDay,
+          })}
+        >
           {cells[i].map(shift => (
             <div key={shift.shift_id}>{children(shift)}</div>
           ))}

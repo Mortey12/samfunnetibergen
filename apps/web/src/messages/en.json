@@ -965,7 +965,10 @@
       "noTrainerHere": "No trainer on this shift",
       "chosenPerson": "Selected: {name}. Choose an open place to place them.",
       "choosePerson": "Choose {name}",
-      "missingCourses": "Missing {names}"
+      "missingCourses": "Missing {names}",
+      "showDay": "Show the answers for {day}",
+      "sortedByDay": "Sorted by answers for {day}.",
+      "clearDay": "Clear day"
     },
     "warnings": {
       "prerequisite_overridden": "Course overridden",

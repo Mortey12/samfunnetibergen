@@ -5,6 +5,7 @@ import type {
   BoardWeek,
   PoolMember,
   ShiftWarning,
+  WishAnswer,
 } from "./types"
 
 /**
@@ -310,6 +311,39 @@ export function rankPool(
       member.name.toLocaleLowerCase("nb"),
     ]
   }
+  return [...pool].sort((a, b) => compareKeys(key(a), key(b)))
+}
+
+/** The best answer someone gave for any of the given shifts, or null. */
+export function dayAnswer(
+  member: PoolMember,
+  shiftIds: number[],
+): WishAnswer | null {
+  let best: WishAnswer | null = null
+  for (const id of shiftIds) {
+    const answer = member.wishes[String(id)]
+    if (answer && (best === null || ANSWER_RANK[answer] < ANSWER_RANK[best]))
+      best = answer
+  }
+  return best
+}
+
+/**
+ * The pool for one day, when the leader picks a day before a place: the bar's
+ * own people first, then by their answer for the day's shifts (want, can, no
+ * answer, cannot or week off), then fewest shifts this week.
+ */
+export function rankByDay(
+  pool: PoolMember[],
+  shiftIds: number[],
+  groupId: number,
+): PoolMember[] {
+  const key = (member: PoolMember): (number | string)[] => [
+    member.member_of === groupId ? 0 : 1,
+    member.week_off ? 3 : (ANSWER_RANK[dayAnswer(member, shiftIds) ?? ""] ?? 2),
+    member.shifts_this_week,
+    member.name.toLocaleLowerCase("nb"),
+  ]
   return [...pool].sort((a, b) => compareKeys(key(a), key(b)))
 }
 

@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest"
 import {
   buildGrid,
   chooseGroup,
+  dayAnswer,
   filterPool,
   isoWeekNumber,
   needsTrainingShift,
   parseWeek,
   placeFit,
+  rankByDay,
   rankPool,
   summarize,
   trainingRoles,
@@ -452,6 +454,34 @@ describe("placeFit and courses", () => {
       ],
     })
     expect(placeFit(blocked, day, skjenkerPlace).tone).toBe("poor")
+  })
+})
+
+describe("rankByDay", () => {
+  it("takes the best answer across the day's shifts", () => {
+    const both = member("Ada", { wishes: { "1": "cannot", "2": "want" } })
+    expect(dayAnswer(both, [1, 2])).toBe("want")
+    expect(dayAnswer(both, [1])).toBe("cannot")
+    expect(dayAnswer(both, [3])).toBeNull()
+  })
+
+  it("puts own people first, then want, can, no answer, cannot and week off", () => {
+    const pool = [
+      member("Off", { week_off: true, wishes: { "1": "want" } }),
+      member("Cannot", { wishes: { "1": "cannot" } }),
+      member("Silent"),
+      member("Can", { wishes: { "2": "can" } }),
+      member("Other bar", { member_of: 9, wishes: { "1": "want" } }),
+      member("Want", { wishes: { "1": "want" } }),
+    ]
+    expect(rankByDay(pool, [1, 2], 7).map(m => m.name)).toEqual([
+      "Want",
+      "Can",
+      "Silent",
+      "Cannot",
+      "Off",
+      "Other bar",
+    ])
   })
 })
 
