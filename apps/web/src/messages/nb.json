@@ -942,7 +942,10 @@
       "pickPlace": "Velg en ledig plass for å se svarene for skiftet og plassere noen.",
       "empty": "Ingen passer filtrene.",
       "trainsNew": "Lærer opp nye",
-      "trainsSkiftleder": "Lærer opp skiftledere"
+      "trainsSkiftleder": "Lærer opp skiftledere",
+      "needsShift": "Trenger skift",
+      "others": "Alle andre",
+      "noTrainerHere": "Ingen trener på dette skiftet"
     },
     "warnings": {
       "prerequisite_overridden": "Kurs overstyrt",

@@ -25,9 +25,11 @@ import {
   buildGrid,
   filterPool,
   isFree,
+  needsTrainingShift,
   osloDay,
   osloTime,
   type PoolFilter,
+  rankPool,
   summarize,
   trainingRoles,
 } from "../domain/board"
@@ -102,7 +104,20 @@ export function Board({
     () => new Map((suggestions ?? []).map(s => [s.place_id, s])),
     [suggestions],
   )
-  const visiblePool = filterPool(pool, filters, search)
+  const visiblePool = rankPool(
+    filterPool(pool, filters, search),
+    selected
+      ? {
+          shiftId: selected.shift.shift_id,
+          kind: selected.place.place_kind,
+          trainedOnShift: selected.shift.places.flatMap(place =>
+            place.placements
+              .filter(p => !p.absent)
+              .flatMap(p => members.get(p.volunteer_id)?.trains ?? []),
+          ),
+        }
+      : null,
+  )
   const dayLabel = new Intl.DateTimeFormat(locale, {
     weekday: "short",
     day: "numeric",
@@ -157,6 +172,104 @@ export function Board({
     if (show) params.set("forslag", "1")
     else params.delete("forslag")
     router.push(`${pathname}?${params.toString()}`)
+  }
+
+  const needsShift = visiblePool.filter(needsTrainingShift)
+  const others = visiblePool.filter(m => !needsTrainingShift(m))
+  const trainedOnSelected = selected
+    ? selected.shift.places.flatMap(place =>
+        place.placements
+          .filter(p => !p.absent)
+          .flatMap(p => members.get(p.volunteer_id)?.trains ?? []),
+      )
+    : []
+
+  function renderMember(member: PoolMember) {
+    const answer = selected
+      ? member.wishes[String(selected.shift.shift_id)]
+      : undefined
+    return (
+      <li key={member.volunteer_id}>
+        <button
+          type="button"
+          disabled={!selected || pending}
+          onClick={() => place(member.volunteer_id)}
+          className={cn(
+            selectionControlVariants({
+              selected: false,
+              size: "none",
+            }),
+            "flex w-full items-start justify-between gap-2 px-3 py-2 text-left",
+            { "border-primary": member.trial !== null },
+          )}
+        >
+          <span className="flex flex-col">
+            <span className="font-heading">{member.name}</span>
+            <span className="text-xs text-foreground-muted">
+              {member.trial
+                ? `${t("pool.trial", { days: daysUntil(member.trial.ends_on, today) })} · ${
+                    member.trial.has_trial_shift
+                      ? t("pool.trialShift")
+                      : t("pool.noTrialShift")
+                  }`
+                : member.week_off
+                  ? t("pool.weekOff")
+                  : t("pool.shiftsThisWeek", {
+                      count: member.shifts_this_week,
+                    })}
+            </span>
+            {member.member_of !== week.group_id && (
+              <span className="text-xs text-foreground-muted">
+                {t("pool.otherGroup")}
+              </span>
+            )}
+            {selected &&
+              needsTrainingShift(member) &&
+              !trainedOnSelected.includes(selected.place.place_kind) && (
+                <span className="text-xs text-primary">
+                  {t("pool.noTrainerHere")}
+                </span>
+              )}
+            {member.week_note && (
+              <span className="text-xs italic text-foreground-muted">
+                «{member.week_note}»
+              </span>
+            )}
+          </span>
+          {selected && (
+            <Tag
+              className="normal-case tracking-normal"
+              variant={
+                answer === "cannot"
+                  ? "destructive"
+                  : answer === "want"
+                    ? "success"
+                    : "outline"
+              }
+            >
+              {t(`wish.${answer ?? "none"}`)}
+            </Tag>
+          )}
+        </button>
+        <TrainsToggles
+          disabled={pending}
+          member={member}
+          onToggle={(kind, on) =>
+            run(
+              () =>
+                setTakesTrainees({
+                  groupId: week.group_id,
+                  volunteerId: member.volunteer_id,
+                  placeKind: kind,
+                  takesTrainees: on,
+                }),
+              undefined,
+              true,
+            )
+          }
+        />
+      </li>
+    )
   }
 
   const errorText = failure
@@ -296,18 +409,17 @@ export function Board({
         </p>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         {week.shifts.length === 0 ? (
           <p className="text-foreground-muted">{t("board.noShifts")}</p>
         ) : (
           <div className="overflow-x-auto">
             <div
-              className="grid min-w-[44rem] gap-2"
+              className="grid min-w-[40rem] gap-2"
               style={{
-                gridTemplateColumns: `7rem repeat(${grid.days.length}, minmax(9rem, 1fr))`,
+                gridTemplateColumns: `repeat(${grid.days.length}, minmax(0, 1fr))`,
               }}
             >
-              <div />
               {grid.days.map(day => (
                 <div key={day} className="px-1 font-heading">
                   {dayLabel.format(new Date(`${day}T12:00:00Z`))}
@@ -352,12 +464,34 @@ export function Board({
                             {place.placements.map(p => (
                               <div
                                 key={p.placement_id}
-                                className="flex items-start justify-between gap-1 rounded-base border border-border px-2 py-1 text-sm"
+                                className="flex min-w-0 flex-col gap-1 rounded-base border border-border px-2 py-1 text-sm"
                               >
-                                <div className="flex flex-col gap-1">
+                                {/* The kind and the remove button on one line, so the name and
+                                    the labels below get the whole width. */}
+                                <div className="flex items-center justify-between gap-1">
                                   <span className="text-xs uppercase tracking-widest text-foreground-muted">
                                     {t(`kinds.${place.place_kind}`)}
                                   </span>
+                                  <button
+                                    type="button"
+                                    aria-label={t("actions.remove", {
+                                      name: p.name,
+                                    })}
+                                    disabled={pending}
+                                    onClick={() =>
+                                      run(() =>
+                                        removePlacement({
+                                          placementId: p.placement_id,
+                                          version: week.version,
+                                        }),
+                                      )
+                                    }
+                                    className="focus-brutal rounded-base -my-1 p-1 text-foreground-muted hover:text-foreground"
+                                  >
+                                    <X aria-hidden="true" className="size-4" />
+                                  </button>
+                                </div>
+                                <div className="flex min-w-0 flex-col items-start gap-1">
                                   <span
                                     className={cn({ "line-through": p.absent })}
                                   >
@@ -367,7 +501,7 @@ export function Board({
                                     p.placement_id,
                                   ) && (
                                     <Tag
-                                      className="text-xs normal-case tracking-normal"
+                                      className="max-w-full text-xs whitespace-nowrap normal-case tracking-normal"
                                       variant="outline"
                                     >
                                       {t(
@@ -387,7 +521,7 @@ export function Board({
                                     <Tag
                                       key={`${w.code}-${JSON.stringify(w.data)}`}
                                       className={cn(
-                                        "text-xs normal-case tracking-normal",
+                                        "max-w-full text-xs whitespace-nowrap normal-case tracking-normal",
                                         w.severity !== "problem" && warningTag,
                                       )}
                                       variant={
@@ -400,24 +534,6 @@ export function Board({
                                     </Tag>
                                   ))}
                                 </div>
-                                <button
-                                  type="button"
-                                  aria-label={t("actions.remove", {
-                                    name: p.name,
-                                  })}
-                                  disabled={pending}
-                                  onClick={() =>
-                                    run(() =>
-                                      removePlacement({
-                                        placementId: p.placement_id,
-                                        version: week.version,
-                                      }),
-                                    )
-                                  }
-                                  className="focus-brutal rounded-base p-1 text-foreground-muted hover:text-foreground"
-                                >
-                                  <X aria-hidden="true" className="size-4" />
-                                </button>
                               </div>
                             ))}
                             {free && !shift.cancelled && (
@@ -459,7 +575,7 @@ export function Board({
                         <Tag
                           key={`${w.code}-${JSON.stringify(w.data)}`}
                           className={cn(
-                            "text-xs normal-case tracking-normal",
+                            "max-w-full text-xs whitespace-nowrap normal-case tracking-normal",
                             w.severity !== "problem" && warningTag,
                           )}
                           variant={
@@ -504,91 +620,35 @@ export function Board({
             size="default"
             value={filters}
           />
-          <ul className="flex flex-col gap-2">
-            {visiblePool.length === 0 && (
-              <li className="text-foreground-muted">{t("pool.empty")}</li>
+          {needsShift.length > 0 && (
+            <section
+              aria-labelledby="needs-shift"
+              className="flex flex-col gap-2"
+            >
+              <h3 id="needs-shift" className="font-heading">
+                {t("pool.needsShift")}
+              </h3>
+              <ul className="flex flex-col gap-2">
+                {needsShift.map(renderMember)}
+              </ul>
+            </section>
+          )}
+          <section
+            aria-labelledby="everyone-else"
+            className="flex flex-col gap-2"
+          >
+            {needsShift.length > 0 && (
+              <h3 id="everyone-else" className="font-heading">
+                {t("pool.others")}
+              </h3>
             )}
-            {visiblePool.map(member => {
-              const answer = selected
-                ? member.wishes[String(selected.shift.shift_id)]
-                : undefined
-              return (
-                <li key={member.volunteer_id}>
-                  <button
-                    type="button"
-                    disabled={!selected || pending}
-                    onClick={() => place(member.volunteer_id)}
-                    className={cn(
-                      selectionControlVariants({
-                        selected: false,
-                        size: "none",
-                      }),
-                      "flex w-full items-start justify-between gap-2 px-3 py-2 text-left",
-                      { "border-primary": member.trial !== null },
-                    )}
-                  >
-                    <span className="flex flex-col">
-                      <span className="font-heading">{member.name}</span>
-                      <span className="text-xs text-foreground-muted">
-                        {member.trial
-                          ? `${t("pool.trial", { days: daysUntil(member.trial.ends_on, today) })} · ${
-                              member.trial.has_trial_shift
-                                ? t("pool.trialShift")
-                                : t("pool.noTrialShift")
-                            }`
-                          : member.week_off
-                            ? t("pool.weekOff")
-                            : t("pool.shiftsThisWeek", {
-                                count: member.shifts_this_week,
-                              })}
-                      </span>
-                      {member.member_of !== week.group_id && (
-                        <span className="text-xs text-foreground-muted">
-                          {t("pool.otherGroup")}
-                        </span>
-                      )}
-                      {member.week_note && (
-                        <span className="text-xs italic text-foreground-muted">
-                          «{member.week_note}»
-                        </span>
-                      )}
-                    </span>
-                    {selected && (
-                      <Tag
-                        className="normal-case tracking-normal"
-                        variant={
-                          answer === "cannot"
-                            ? "destructive"
-                            : answer === "want"
-                              ? "success"
-                              : "outline"
-                        }
-                      >
-                        {t(`wish.${answer ?? "none"}`)}
-                      </Tag>
-                    )}
-                  </button>
-                  <TrainsToggles
-                    disabled={pending}
-                    member={member}
-                    onToggle={(kind, on) =>
-                      run(
-                        () =>
-                          setTakesTrainees({
-                            groupId: week.group_id,
-                            volunteerId: member.volunteer_id,
-                            placeKind: kind,
-                            takesTrainees: on,
-                          }),
-                        undefined,
-                        true,
-                      )
-                    }
-                  />
-                </li>
-              )
-            })}
-          </ul>
+            <ul className="flex flex-col gap-2">
+              {visiblePool.length === 0 && (
+                <li className="text-foreground-muted">{t("pool.empty")}</li>
+              )}
+              {others.map(renderMember)}
+            </ul>
+          </section>
         </aside>
       </div>
     </div>
@@ -608,7 +668,8 @@ function RowCells({
 }) {
   return (
     <>
-      <div className="pt-2 font-heading">{title}</div>
+      {/* The row's name as a heading across the days, so the days get the width. */}
+      <div className="col-span-full pt-3 font-heading text-lg">{title}</div>
       {days.map((day, i) => (
         <div key={`${title}-${day}`} className="flex flex-col gap-2">
           {cells[i].map(shift => (

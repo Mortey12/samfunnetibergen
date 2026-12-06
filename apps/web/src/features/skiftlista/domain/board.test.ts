@@ -4,7 +4,9 @@ import {
   buildGrid,
   filterPool,
   isoWeekNumber,
+  needsTrainingShift,
   parseWeek,
+  rankPool,
   summarize,
   trainingRoles,
   weekStart,
@@ -261,5 +263,101 @@ describe("trainingRoles", () => {
       member("Even", { volunteer_id: even.volunteer_id, trains: [] }),
     )
     expect(trainingRoles(shiftWithNew, pool).has(even.placement_id)).toBe(false)
+  })
+})
+
+describe("rankPool", () => {
+  const names = (pool: PoolMember[]) => pool.map(m => m.name)
+
+  it("puts trial and training people without a shift first when no place is chosen", () => {
+    const pool = [
+      member("Anna", { shifts_this_week: 1 }),
+      member("Berit"),
+      member("Nora", {
+        trial: { ends_on: "2026-12-25", has_trial_shift: false },
+      }),
+      member("Sara", { qualifications: { skjenker: "in_training" } }),
+    ]
+    expect(names(rankPool(pool, null))).toEqual([
+      "Nora",
+      "Sara",
+      "Berit",
+      "Anna",
+    ])
+  })
+
+  it("ranks by the answer for the chosen shift, the qualified first", () => {
+    const pool = [
+      member("Anna", { wishes: { "21": "can" } }),
+      member("Berit", { wishes: { "21": "want" }, shifts_this_week: 1 }),
+      member("Cato", { wishes: { "21": "want" } }),
+      member("Dina", { wishes: { "21": "cannot" } }),
+      member("Even", { wishes: {} }),
+      member("Fride", { wishes: { "21": "want" }, qualifications: {} }),
+    ]
+    const context = {
+      shiftId: 21,
+      kind: "skjenker" as const,
+      trainedOnShift: [],
+    }
+    expect(names(rankPool(pool, context))).toEqual([
+      "Cato",
+      "Berit",
+      "Anna",
+      "Even",
+      "Dina",
+      "Fride",
+    ])
+  })
+
+  it("puts a trainee first only when someone on the shift trains them", () => {
+    const pool = [
+      member("Kari", { wishes: { "21": "want" } }),
+      member("Nina", {
+        wishes: { "21": "want" },
+        qualifications: { skjenker: "in_training" },
+      }),
+    ]
+    const without = {
+      shiftId: 21,
+      kind: "skjenker" as const,
+      trainedOnShift: [],
+    }
+    expect(names(rankPool(pool, without))).toEqual(["Kari", "Nina"])
+    const withTrainer = { ...without, trainedOnShift: ["skjenker"] }
+    expect(names(rankPool(pool, withTrainer))).toEqual(["Nina", "Kari"])
+  })
+})
+
+describe("needsTrainingShift", () => {
+  it("keeps trial and training people without a shift at the top", () => {
+    expect(
+      needsTrainingShift(
+        member("Nora", {
+          trial: { ends_on: "2026-12-25", has_trial_shift: false },
+        }),
+      ),
+    ).toBe(true)
+    expect(
+      needsTrainingShift(
+        member("Nora", {
+          trial: { ends_on: "2026-12-25", has_trial_shift: true },
+        }),
+      ),
+    ).toBe(false)
+    expect(
+      needsTrainingShift(
+        member("Sara", { qualifications: { skjenker: "in_training" } }),
+      ),
+    ).toBe(true)
+    expect(
+      needsTrainingShift(
+        member("Sara", {
+          qualifications: { skjenker: "in_training" },
+          shifts_this_week: 1,
+        }),
+      ),
+    ).toBe(false)
+    expect(needsTrainingShift(member("Kari"))).toBe(false)
   })
 })

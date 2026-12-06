@@ -245,3 +245,78 @@ export function trainingRoles(
   }
   return roles
 }
+
+/** The chosen place, for ordering the pool by who fits it best. */
+export type PoolContext = {
+  shiftId: number
+  kind: BoardPlace["place_kind"]
+  // Place kinds someone already on the shift takes trainees for.
+  trainedOnShift: string[]
+} | null
+
+const ANSWER_RANK: Record<string, number> = { want: 0, can: 1, cannot: 3 }
+
+function compareKeys(a: (number | string)[], b: (number | string)[]): number {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] < b[i]) return -1
+    if (a[i] > b[i]) return 1
+  }
+  return 0
+}
+
+/**
+ * The pool in a recommended order, never alphabetical first.
+ *
+ * With no place chosen: people on trial without a trial shift, then people in
+ * training without a shift this week, then by shifts this week. With a place
+ * chosen: those who can take that kind of place before those who cannot, then
+ * want, can, no answer, and cannot or a week off; within that, someone in
+ * training for the kind first when someone on the shift trains them, then
+ * fewer shifts this week and this month. Names break ties.
+ */
+export function rankPool(
+  pool: PoolMember[],
+  context: PoolContext,
+): PoolMember[] {
+  const key = (member: PoolMember): (number | string)[] => {
+    const inTraining = Object.values(member.qualifications).includes(
+      "in_training",
+    )
+    if (!context) {
+      return [
+        member.trial && !member.trial.has_trial_shift ? 0 : 1,
+        inTraining && member.shifts_this_week === 0 ? 0 : 1,
+        member.shifts_this_week,
+        member.name.toLocaleLowerCase("nb"),
+      ]
+    }
+    const onTrialHere = member.trial !== null && context.kind !== "skiftleder"
+    const qualified =
+      member.qualifications[context.kind] !== undefined || onTrialHere
+    const trainee =
+      member.qualifications[context.kind] === "in_training" || onTrialHere
+    const answer = member.wishes[String(context.shiftId)]
+    return [
+      qualified ? 0 : 1,
+      member.week_off ? 3 : (ANSWER_RANK[answer ?? ""] ?? 2),
+      trainee && context.trainedOnShift.includes(context.kind) ? 0 : 1,
+      member.shifts_this_week,
+      member.shifts_this_month,
+      member.name.toLocaleLowerCase("nb"),
+    ]
+  }
+  return [...pool].sort((a, b) => compareKeys(key(a), key(b)))
+}
+
+/**
+ * Someone the leader must find a shift for: on trial without a trial shift,
+ * or in training without a shift this week. They stay at the top of the pool,
+ * whichever place is chosen.
+ */
+export function needsTrainingShift(member: PoolMember): boolean {
+  if (member.trial) return !member.trial.has_trial_shift
+  return (
+    Object.values(member.qualifications).includes("in_training") &&
+    member.shifts_this_week === 0
+  )
+}

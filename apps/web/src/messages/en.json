@@ -945,7 +945,10 @@
       "pickPlace": "Choose an open place to see the answers for that shift and place someone.",
       "empty": "Nobody matches the filters.",
       "trainsNew": "Trains new members",
-      "trainsSkiftleder": "Trains shift leaders"
+      "trainsSkiftleder": "Trains shift leaders",
+      "needsShift": "Need a shift",
+      "others": "Everyone else",
+      "noTrainerHere": "No trainer on this shift"
     },
     "warnings": {
       "prerequisite_overridden": "Course overridden",
