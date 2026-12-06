@@ -172,13 +172,17 @@ describe("summarize", () => {
         answer_status: "not_answered",
         trial: { ends_on: "2026-12-25", has_trial_shift: false },
       }),
+      member("Ylva", {
+        member_of: 9,
+        trial: { ends_on: "2026-12-25", has_trial_shift: false },
+      }),
     ]
     const summary = summarize(WEEK, pool)
     expect(summary.problems).toBe(1)
     expect(summary.warnings).toBe(0)
     // The empty skjenker place and the place whose holder is off sick.
     expect(summary.free).toBe(2)
-    expect(summary.answered).toBe(1)
+    expect(summary.answered).toBe(2)
     expect(summary.trialWithoutShift.map(m => m.name)).toEqual(["Nora"])
   })
 })
@@ -290,6 +294,13 @@ describe("rankPool", () => {
       "Berit",
       "Anna",
     ])
+    const fromElsewhere = member("Hedda", {
+      member_of: 9,
+      qualifications: { skjenker: "in_training" },
+    })
+    expect(names(rankPool([fromElsewhere, ...pool], null, 7)).at(-1)).toBe(
+      "Hedda",
+    )
   })
 
   it("ranks by the answer for the chosen shift, the qualified first", () => {
@@ -342,6 +353,7 @@ describe("needsTrainingShift", () => {
         member("Nora", {
           trial: { ends_on: "2026-12-25", has_trial_shift: false },
         }),
+        7,
       ),
     ).toBe(true)
     expect(
@@ -349,11 +361,13 @@ describe("needsTrainingShift", () => {
         member("Nora", {
           trial: { ends_on: "2026-12-25", has_trial_shift: true },
         }),
+        7,
       ),
     ).toBe(false)
     expect(
       needsTrainingShift(
         member("Sara", { qualifications: { skjenker: "in_training" } }),
+        7,
       ),
     ).toBe(true)
     expect(
@@ -362,9 +376,31 @@ describe("needsTrainingShift", () => {
           qualifications: { skjenker: "in_training" },
           shifts_this_week: 1,
         }),
+        7,
       ),
     ).toBe(false)
-    expect(needsTrainingShift(member("Kari"))).toBe(false)
+    expect(needsTrainingShift(member("Kari"), 7)).toBe(false)
+  })
+
+  it("leaves people from other bars to their own bar", () => {
+    expect(
+      needsTrainingShift(
+        member("Hedda", {
+          member_of: 9,
+          qualifications: { skjenker: "in_training" },
+        }),
+        7,
+      ),
+    ).toBe(false)
+    expect(
+      needsTrainingShift(
+        member("Ylva", {
+          member_of: 9,
+          trial: { ends_on: "2026-12-25", has_trial_shift: false },
+        }),
+        7,
+      ),
+    ).toBe(false)
   })
 })
 

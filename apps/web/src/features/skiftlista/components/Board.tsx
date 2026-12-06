@@ -232,8 +232,10 @@ export function Board({
     router.push(`${pathname}?${params.toString()}`)
   }
 
-  const needsShift = visiblePool.filter(needsTrainingShift)
-  const others = visiblePool.filter(m => !needsTrainingShift(m))
+  const needsShift = visiblePool.filter(m =>
+    needsTrainingShift(m, week.group_id),
+  )
+  const others = visiblePool.filter(m => !needsTrainingShift(m, week.group_id))
   const trainedOnSelected = selected
     ? selected.shift.places.flatMap(place =>
         place.placements
@@ -298,7 +300,7 @@ export function Board({
               </span>
             )}
             {selected &&
-              needsTrainingShift(member) &&
+              needsTrainingShift(member, week.group_id) &&
               !trainedOnSelected.includes(selected.place.place_kind) && (
                 <span className="text-xs text-primary">
                   {t("pool.noTrainerHere")}

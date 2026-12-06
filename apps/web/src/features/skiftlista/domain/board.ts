@@ -174,7 +174,10 @@ export function summarize(week: BoardWeek, pool: PoolMember[]): BoardSummary {
       .filter(isFree).length,
     answered: pool.filter(m => m.answer_status === "done").length,
     poolSize: pool.length,
-    trialWithoutShift: pool.filter(m => m.trial && !m.trial.has_trial_shift),
+    // Only the bar's own: people on trial elsewhere get their shift there.
+    trialWithoutShift: pool.filter(
+      m => m.member_of === week.group_id && m.trial && !m.trial.has_trial_shift,
+    ),
   }
 }
 
@@ -269,9 +272,9 @@ function compareKeys(a: (number | string)[], b: (number | string)[]): number {
  * The pool in a recommended order, never alphabetical first.
  *
  * The bar's own people always come before people from other bars, as the
- * overview says. With no place chosen: people on trial without a trial shift,
- * then people in training without a shift this week, then the bar's own, then
- * by shifts this week. With a place chosen: those who can take that kind of
+ * overview says. With no place chosen: among the bar's own, people on trial
+ * without a trial shift, then people in training without a shift this week;
+ * then by shifts this week. With a place chosen: those who can take that kind of
  * place before those who cannot, then the bar's own, then want, can, no
  * answer, and cannot or a week off; within that, someone in
  * training for the kind first when someone on the shift trains them, then
@@ -283,14 +286,12 @@ export function rankPool(
   groupId: number,
 ): PoolMember[] {
   const key = (member: PoolMember): (number | string)[] => {
-    const inTraining = Object.values(member.qualifications).includes(
-      "in_training",
-    )
     if (!context) {
+      const own = member.member_of === groupId
       return [
-        member.trial && !member.trial.has_trial_shift ? 0 : 1,
-        inTraining && member.shifts_this_week === 0 ? 0 : 1,
-        member.member_of === groupId ? 0 : 1,
+        own ? 0 : 1,
+        own && member.trial && !member.trial.has_trial_shift ? 0 : 1,
+        needsTrainingShift(member, groupId) ? 0 : 1,
         member.shifts_this_week,
         member.name.toLocaleLowerCase("nb"),
       ]
@@ -348,11 +349,16 @@ export function rankByDay(
 }
 
 /**
- * Someone the leader must find a shift for: on trial without a trial shift,
- * or in training without a shift this week. They stay at the top of the pool,
- * whichever place is chosen.
+ * Someone this bar's leader must find a shift for: one of the bar's own people
+ * on trial without a trial shift, or in training without a shift this week.
+ * They stay at the top of the pool, whichever place is chosen. People from
+ * other bars get their training shifts in their own bar.
  */
-export function needsTrainingShift(member: PoolMember): boolean {
+export function needsTrainingShift(
+  member: PoolMember,
+  groupId: number,
+): boolean {
+  if (member.member_of !== groupId) return false
   if (member.trial) return !member.trial.has_trial_shift
   return (
     Object.values(member.qualifications).includes("in_training") &&
