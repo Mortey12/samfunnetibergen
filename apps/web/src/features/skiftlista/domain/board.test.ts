@@ -90,6 +90,7 @@ function member(name: string, patch: Partial<PoolMember> = {}): PoolMember {
     week_note: null,
     trial: null,
     trains: [],
+    missing_courses: [],
     ...patch,
   }
 }
@@ -396,6 +397,7 @@ describe("placeFit", () => {
       notes: [],
       tone: "good",
       replaces: "Sara H. (syk)",
+      missingCourses: [],
     })
   })
 
@@ -423,5 +425,30 @@ describe("placeFit", () => {
     expect(placeFit(nora, day, skiftlederPlace).notes).toEqual([
       "onlySkiftleder",
     ])
+  })
+})
+
+describe("placeFit and courses", () => {
+  const day = shift(21, "Dagskift", "2026-12-14T10:30:00Z", [[], []])
+  const skjenkerPlace = day.places[1]
+
+  it("says which course is missing, and is poor only when it cannot be overridden", () => {
+    const overridable = member("Eira", {
+      wishes: { "21": "want" },
+      missing_courses: [
+        { course_id: 1, name: "Brannkurs", leader_may_override: true },
+      ],
+    })
+    expect(placeFit(overridable, day, skjenkerPlace)).toMatchObject({
+      tone: "ok",
+      missingCourses: ["Brannkurs"],
+    })
+    const blocked = member("Eira", {
+      wishes: { "21": "want" },
+      missing_courses: [
+        { course_id: 2, name: "Barkurs", leader_may_override: false },
+      ],
+    })
+    expect(placeFit(blocked, day, skjenkerPlace).tone).toBe("poor")
   })
 })

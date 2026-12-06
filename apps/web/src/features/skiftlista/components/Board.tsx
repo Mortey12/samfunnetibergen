@@ -254,6 +254,13 @@ export function Board({
                   {t("pool.noTrainerHere")}
                 </span>
               )}
+            {member.missing_courses.length > 0 && (
+              <span className="text-xs text-primary">
+                {t("pool.missingCourses", {
+                  names: member.missing_courses.map(c => c.name).join(", "),
+                })}
+              </span>
+            )}
             {member.week_note && (
               <span className="text-xs italic text-foreground-muted">
                 «{member.week_note}»
@@ -634,6 +641,16 @@ export function Board({
                                         })}
                                       </span>
                                     )}
+                                    {fit.missingCourses.map(course => (
+                                      <span
+                                        key={course}
+                                        className="text-xs text-primary"
+                                      >
+                                        {t("board.missingCourse", {
+                                          name: course,
+                                        })}
+                                      </span>
+                                    ))}
                                     {fit.notes.map(note => (
                                       <span
                                         key={note}

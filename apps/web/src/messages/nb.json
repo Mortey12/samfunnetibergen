@@ -921,7 +921,8 @@
         "cannot": "Svarte kan ikke",
         "notQualified": "Ikke godkjent for plassen",
         "onlySkiftleder": "Bare godkjente skiftledere"
-      }
+      },
+      "missingCourse": "Mangler {name}"
     },
     "kinds": {
       "skiftleder": "Skiftleder",
@@ -958,7 +959,8 @@
       "others": "Alle andre",
       "noTrainerHere": "Ingen trener på dette skiftet",
       "chosenPerson": "Valgt: {name}. Trykk på en ledig plass for å sette inn.",
-      "choosePerson": "Velg {name}"
+      "choosePerson": "Velg {name}",
+      "missingCourses": "Mangler {names}"
     },
     "warnings": {
       "prerequisite_overridden": "Kurs overstyrt",

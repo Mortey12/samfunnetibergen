@@ -335,6 +335,8 @@ export type PlaceFit = {
   tone: "good" | "ok" | "poor"
   // Someone off sick on the place, whom this person would replace.
   replaces: string | null
+  // Required courses they lack; Personal refuses unless a leader may override.
+  missingCourses: string[]
 }
 
 /**
@@ -360,10 +362,21 @@ export function placeFit(
     notes.push(kind === "skiftleder" ? "onlySkiftleder" : "notQualified")
   }
   const replaces = place.placements.find(p => p.absent)?.name ?? null
+  const missing = member.missing_courses
+  // A course a leader may not override makes the place as poor as a refusal;
+  // one they may override is only a note.
+  const blocked = missing.some(c => !c.leader_may_override)
+  const tone =
+    notes.length > 0 || blocked
+      ? "poor"
+      : answer === "want" && missing.length === 0
+        ? "good"
+        : "ok"
   return {
     answer,
     notes,
-    tone: notes.length > 0 ? "poor" : answer === "want" ? "good" : "ok",
+    tone,
     replaces,
+    missingCourses: missing.map(c => c.name),
   }
 }

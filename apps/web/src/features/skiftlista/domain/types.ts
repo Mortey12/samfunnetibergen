@@ -94,6 +94,16 @@ export const poolMemberSchema = z.object({
   // Place kinds they take training shifts for: skiftleder (training
   // skiftledere), skjenker or kokk (training new members).
   trains: z.array(placeKindSchema).default([]),
+  // Required courses with no valid completion this week.
+  missing_courses: z
+    .array(
+      z.object({
+        course_id: z.number(),
+        name: z.string(),
+        leader_may_override: z.boolean(),
+      }),
+    )
+    .default([]),
 })
 export type PoolMember = z.infer<typeof poolMemberSchema>
 

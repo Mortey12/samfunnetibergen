@@ -924,7 +924,8 @@
         "cannot": "Answered can't",
         "notQualified": "Not approved for this place",
         "onlySkiftleder": "Approved shift leaders only"
-      }
+      },
+      "missingCourse": "Missing {name}"
     },
     "kinds": {
       "skiftleder": "Shift leader",
@@ -961,7 +962,8 @@
       "others": "Everyone else",
       "noTrainerHere": "No trainer on this shift",
       "chosenPerson": "Selected: {name}. Choose an open place to place them.",
-      "choosePerson": "Choose {name}"
+      "choosePerson": "Choose {name}",
+      "missingCourses": "Missing {names}"
     },
     "warnings": {
       "prerequisite_overridden": "Course overridden",
