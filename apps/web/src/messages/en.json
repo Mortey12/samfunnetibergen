@@ -986,7 +986,8 @@
       "unknown": "Warning",
       "no_trainer_on_shift": "{place_kind, select, skiftleder {Nobody trains the shift leader} other {Nobody trains new members}}",
       "not_qualified": "{place_kind, select, skiftleder {Not an approved skiftleder} kokk {Not a kokk} other {Not approved for the place}}",
-      "outside_pool": "Outside the group"
+      "outside_pool": "Outside the group",
+      "prerequisite_overridden_named": "Course overridden: {names}"
     },
     "errors": {
       "login_required": "You've been logged out. Log in again.",

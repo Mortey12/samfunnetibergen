@@ -149,8 +149,32 @@ export function isFree(place: BoardPlace): boolean {
 function allWarnings(week: BoardWeek): ShiftWarning[] {
   return week.shifts.flatMap(shift => [
     ...shift.warnings,
-    ...shift.places.flatMap(place => place.placements.flatMap(p => p.warnings)),
+    ...shift.places.flatMap(place =>
+      place.placements.flatMap(p => mergeCourseWarnings(p.warnings)),
+    ),
   ])
+}
+
+/**
+ * One "Kurs overstyrt" per person, not one per course: the overridden courses
+ * of a placement become one warning whose data lists them all (course_ids).
+ */
+export function mergeCourseWarnings(warnings: ShiftWarning[]): ShiftWarning[] {
+  const courses = warnings.filter(w => w.code === "prerequisite_overridden")
+  if (courses.length === 0) return warnings
+  const merged: ShiftWarning = {
+    ...courses[0],
+    data: {
+      ...courses[0].data,
+      course_ids: courses.map(w => w.data.course_id),
+    },
+  }
+  const result: ShiftWarning[] = []
+  for (const w of warnings) {
+    if (w.code !== "prerequisite_overridden") result.push(w)
+    else if (w === courses[0]) result.push(merged)
+  }
+  return result
 }
 
 export type BoardSummary = {

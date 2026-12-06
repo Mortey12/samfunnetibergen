@@ -6,6 +6,7 @@ import {
   dayAnswer,
   filterPool,
   isoWeekNumber,
+  mergeCourseWarnings,
   needsTrainingShift,
   otherOptions,
   otherWantDays,
@@ -566,6 +567,28 @@ describe("the whole week in the pool", () => {
     expect(
       rankByDay([alsoTuesday, onlyMonday], [1, 2], 7, weekIds).map(m => m.name),
     ).toEqual(["Ada", "Bo"])
+  })
+})
+
+describe("mergeCourseWarnings", () => {
+  it("gives one course warning per person, with every course", () => {
+    const course = (id: number) => ({
+      code: "prerequisite_overridden",
+      severity: "problem" as const,
+      data: { place_id: 1, volunteer_id: 9, course_id: id },
+    })
+    const alone = {
+      code: "multiple_shifts_in_week",
+      severity: "warning" as const,
+      data: {},
+    }
+    const merged = mergeCourseWarnings([course(1), alone, course(2)])
+    expect(merged.map(w => w.code)).toEqual([
+      "prerequisite_overridden",
+      "multiple_shifts_in_week",
+    ])
+    expect(merged[0].data.course_ids).toEqual([1, 2])
+    expect(mergeCourseWarnings([alone])).toEqual([alone])
   })
 })
 
