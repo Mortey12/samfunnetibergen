@@ -380,3 +380,60 @@ export function placeFit(
     missingCourses: missing.map(c => c.name),
   }
 }
+
+/**
+ * The bar the board opens on: the one asked for, else the leader's own bar
+ * (where they have a verv), else the last one they used, else the first.
+ */
+export function chooseGroup<T extends { group_id: number; own: boolean }>(
+  groups: T[],
+  asked: number | null,
+  lastUsed: number | null,
+): T {
+  return (
+    groups.find(g => g.group_id === asked) ??
+    groups.find(g => g.own) ??
+    groups.find(g => g.group_id === lastUsed) ??
+    groups[0]
+  )
+}
+
+function csvCell(value: string): string {
+  return /[";\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+}
+
+/**
+ * The week as CSV for a spreadsheet: one line per placement, and one per free
+ * place, separated by semicolons as Norwegian Excel expects.
+ */
+export function weekCsv(
+  week: BoardWeek,
+  labels: {
+    header: string[]
+    kind: (kind: string) => string
+    free: string
+    absent: string
+  },
+): string {
+  const lines = [labels.header]
+  for (const shift of [...week.shifts].sort((a, b) =>
+    a.starts_at.localeCompare(b.starts_at),
+  )) {
+    const time = `${osloTime(shift.starts_at)}-${osloTime(shift.ends_at)}`
+    for (const place of shift.places) {
+      const base = [
+        osloDay(shift.starts_at),
+        shift.title,
+        time,
+        labels.kind(place.place_kind),
+      ]
+      if (place.placements.length === 0) {
+        lines.push([...base, labels.free, ""])
+      }
+      for (const p of place.placements) {
+        lines.push([...base, p.name, p.absent ? labels.absent : ""])
+      }
+    }
+  }
+  return lines.map(line => line.map(csvCell).join(";")).join("\r\n")
+}

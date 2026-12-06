@@ -2,13 +2,20 @@
 
 import { X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
-import { type ReactNode, useMemo, useState, useTransition } from "react"
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { selectionControlVariants } from "@/components/ui/selection-control"
 import { Tag } from "@/components/ui/tag"
+import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup } from "@/components/ui/toggle-group"
 import { usePathname, useRouter } from "@/i18n/navigation"
 import { cn } from "@/lib/utils"
@@ -16,6 +23,7 @@ import {
   acceptSuggestions,
   copyPreviousWeek,
   placeVolunteer,
+  rememberBar,
   removePlacement,
   setTakesTrainees,
   setWeekState,
@@ -25,6 +33,7 @@ import {
   buildGrid,
   filterPool,
   isFree,
+  isoWeekNumber,
   needsTrainingShift,
   osloDay,
   osloTime,
@@ -33,6 +42,7 @@ import {
   rankPool,
   summarize,
   trainingRoles,
+  weekCsv,
 } from "../domain/board"
 import type {
   ActionResult,
@@ -92,6 +102,31 @@ export function Board({
   const [filters, setFilters] = useState<PoolFilter[]>([])
   const [search, setSearch] = useState("")
   const [pending, startTransition] = useTransition()
+  const [reportOpen, setReportOpen] = useState(false)
+
+  // The board opens on this bar next time, unless the leader has their own.
+  useEffect(() => {
+    void rememberBar(week.group_id)
+  }, [week.group_id])
+
+  function downloadCsv() {
+    const csv = weekCsv(week, {
+      header: (["date", "shift", "time", "place", "name", "note"] as const).map(
+        key => t(`csv.${key}`),
+      ),
+      kind: kind => t(`kinds.${kind}`),
+      free: t("board.free"),
+      absent: t("board.absent"),
+    })
+    // The byte order mark makes Excel read the Norwegian letters right.
+    const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `skiftlista-uke-${isoWeekNumber(week.week_start)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
 
   const grid = useMemo(() => buildGrid(week), [week])
   const summary = useMemo(() => summarize(week, pool), [week, pool])
@@ -357,6 +392,17 @@ export function Board({
               {t("actions.copyPrevious")}
             </Button>
           )}
+          <Button onClick={downloadCsv} size="sm" variant="neutral">
+            {t("actions.exportCsv")}
+          </Button>
+          <Button
+            aria-expanded={reportOpen}
+            onClick={() => setReportOpen(open => !open)}
+            size="sm"
+            variant="neutral"
+          >
+            {t("actions.reportBug")}
+          </Button>
           <Button
             disabled={pending}
             onClick={() => showSuggestions(suggestions === null)}
@@ -409,6 +455,12 @@ export function Board({
         </div>
       </div>
 
+      {reportOpen && (
+        <ReportProblem
+          page={`${pathname}?bar=${week.group_id}&uke=${week.week_start}`}
+          onDone={() => setReportOpen(false)}
+        />
+      )}
       {suggestions !== null && suggestions.length === 0 && (
         <Alert>
           <AlertDescription>{t("actions.noSuggestions")}</AlertDescription>
@@ -832,6 +884,78 @@ function TrainsToggles({
           </button>
         )
       })}
+    </div>
+  )
+}
+
+/**
+ * "Meld feil": sent through the website's /api/feedback, which forwards it to
+ * Kvarteret Personal, which makes a Linear issue, as the site's other
+ * feedback does.
+ */
+function ReportProblem({ page, onDone }: { page: string; onDone: () => void }) {
+  const t = useTranslations("Skiftlista.report")
+  const [message, setMessage] = useState("")
+  const [state, setState] = useState<
+    "idle" | "sending" | "sent" | "failed" | "empty"
+  >("idle")
+
+  async function send() {
+    if (!message.trim()) {
+      setState("empty")
+      return
+    }
+    setState("sending")
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message,
+          type: "bug",
+          page: `skiftlista ${page}`,
+        }),
+      })
+      setState(response.ok ? "sent" : "failed")
+      if (response.ok) setMessage("")
+    } catch {
+      setState("failed")
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-base border-2 border-border bg-card p-4">
+      <label className="font-heading" htmlFor="skiftlista-report">
+        {t("label")}
+      </label>
+      <Textarea
+        id="skiftlista-report"
+        aria-invalid={state === "empty"}
+        onChange={event => {
+          setMessage(event.target.value)
+          if (state === "empty") setState("idle")
+        }}
+        placeholder={t("placeholder")}
+        rows={4}
+        value={message}
+      />
+      {state === "empty" && (
+        <p className="text-sm text-destructive">{t("empty")}</p>
+      )}
+      {state === "sent" && <p aria-live="polite">{t("sent")}</p>}
+      {state === "failed" && (
+        <p className="text-sm text-destructive" role="alert">
+          {t("failed")}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button disabled={state === "sending"} onClick={send} size="sm">
+          {t("send")}
+        </Button>
+        <Button onClick={onDone} size="sm" variant="neutral">
+          {t("close")}
+        </Button>
+      </div>
     </div>
   )
 }

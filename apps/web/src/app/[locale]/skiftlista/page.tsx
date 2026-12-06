@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import { getTranslations } from "next-intl/server"
 
 import { Board } from "@/features/skiftlista/components/Board"
@@ -45,8 +46,10 @@ export default async function SkiftlistaPage({
   const search = await searchParams
   const today = getOsloDateString()
   const groupId = Number(first(search.bar))
+  const lastUsed = Number((await cookies()).get("skiftlista_bar")?.value)
   const load = await loadBoard({
     groupId: Number.isInteger(groupId) && groupId > 0 ? groupId : null,
+    lastUsed: Number.isInteger(lastUsed) && lastUsed > 0 ? lastUsed : null,
     week: parseWeek(search.uke, today),
     withSuggestions: first(search.forslag) === "1",
   })

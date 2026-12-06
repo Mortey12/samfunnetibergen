@@ -904,7 +904,9 @@
       "placeAnyway": "Place anyway",
       "cancel": "Cancel",
       "working": "Saving …",
-      "clearChoice": "Clear selection"
+      "clearChoice": "Clear selection",
+      "exportCsv": "Download CSV",
+      "reportBug": "Report a problem"
     },
     "board": {
       "free": "Open",
@@ -1008,6 +1010,23 @@
       "trainee": "Training",
       "trainer": "Trains",
       "skiftlederTrainer": "Shift leader trainer"
+    },
+    "csv": {
+      "date": "Date",
+      "shift": "Shift",
+      "time": "Time",
+      "place": "Place",
+      "name": "Name",
+      "note": "Note"
+    },
+    "report": {
+      "label": "What happened, and what did you expect?",
+      "placeholder": "Say which week and shift if you can.",
+      "send": "Send",
+      "sent": "Thanks! Your message was sent.",
+      "failed": "We couldn't send it. Try again.",
+      "empty": "Write what happened first.",
+      "close": "Close"
     }
   }
 }

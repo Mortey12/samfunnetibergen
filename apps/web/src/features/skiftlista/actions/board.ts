@@ -1,5 +1,7 @@
 "use server"
 
+import { cookies } from "next/headers"
+
 import type { ActionResult } from "../domain/types"
 import { callShifts, type PersonalResult } from "../server/personal"
 
@@ -144,4 +146,19 @@ export async function setTakesTrainees(input: {
       { method: "PUT", body: { takes_trainees: input.takesTrainees } },
     ),
   )
+}
+
+// Read by the page (app/[locale]/skiftlista/page.tsx); a "use server" file may only export
+// async functions.
+const LAST_BAR_COOKIE = "skiftlista_bar"
+
+/** Remembers the bar the leader looked at, so the board opens on it next time. */
+export async function rememberBar(groupId: number): Promise<void> {
+  if (!positive(groupId)) return
+  ;(await cookies()).set(LAST_BAR_COOKIE, String(groupId), {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+    httpOnly: true,
+  })
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   buildGrid,
+  chooseGroup,
   filterPool,
   isoWeekNumber,
   needsTrainingShift,
@@ -10,6 +11,7 @@ import {
   rankPool,
   summarize,
   trainingRoles,
+  weekCsv,
   weekStart,
 } from "./board"
 import type { BoardShift, BoardWeek, PoolMember } from "./types"
@@ -450,5 +452,42 @@ describe("placeFit and courses", () => {
       ],
     })
     expect(placeFit(blocked, day, skjenkerPlace).tone).toBe("poor")
+  })
+})
+
+describe("chooseGroup", () => {
+  const groups = [
+    { group_id: 9, name: "Grøndahls", own: false },
+    { group_id: 7, name: "Stjernesalen", own: true },
+    { group_id: 10, name: "Halvtimen", own: false },
+  ]
+  it("opens on the asked bar, else the own bar, else the last used, else the first", () => {
+    expect(chooseGroup(groups, 10, 9).group_id).toBe(10)
+    expect(chooseGroup(groups, null, 9).group_id).toBe(7)
+    const notOwn = groups.map(g => ({ ...g, own: false }))
+    expect(chooseGroup(notOwn, null, 10).group_id).toBe(10)
+    expect(chooseGroup(notOwn, null, null).group_id).toBe(9)
+  })
+})
+
+describe("weekCsv", () => {
+  it("has a line per placement and per free place", () => {
+    const csv = weekCsv(WEEK, {
+      header: ["Dato", "Skift", "Tid", "Plass", "Navn", "Merknad"],
+      kind: k => k,
+      free: "Ledig",
+      absent: "Fravær",
+    })
+    const lines = csv.split("\r\n")
+    expect(lines[0]).toBe("Dato;Skift;Tid;Plass;Navn;Merknad")
+    expect(lines).toContain(
+      "2026-12-14;Dagskift;11:30-11:30;skiftleder;Clara S.;",
+    )
+    expect(lines).toContain(
+      "2026-12-14;Kveldsskift;16:30-16:30;skjenker;Ledig;",
+    )
+    expect(lines).toContain(
+      "2026-12-15;Dagskift;11:30-11:30;skjenker;Eira H. (syk);Fravær",
+    )
   })
 })

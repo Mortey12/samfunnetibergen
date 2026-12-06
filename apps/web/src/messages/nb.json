@@ -901,7 +901,9 @@
       "placeAnyway": "Plasser likevel",
       "cancel": "Avbryt",
       "working": "Lagrer …",
-      "clearChoice": "Fjern valg"
+      "clearChoice": "Fjern valg",
+      "exportCsv": "Last ned CSV",
+      "reportBug": "Meld feil"
     },
     "board": {
       "free": "Ledig",
@@ -1005,6 +1007,23 @@
       "trainee": "Opplæring",
       "trainer": "Lærer opp",
       "skiftlederTrainer": "Skiftleder-trener"
+    },
+    "csv": {
+      "date": "Dato",
+      "shift": "Skift",
+      "time": "Tid",
+      "place": "Plass",
+      "name": "Navn",
+      "note": "Merknad"
+    },
+    "report": {
+      "label": "Hva skjedde, og hva forventet du?",
+      "placeholder": "Si gjerne hvilken uke og hvilket skift.",
+      "send": "Send",
+      "sent": "Takk! Meldingen er sendt.",
+      "failed": "Fikk ikke sendt meldingen. Prøv igjen.",
+      "empty": "Skriv hva som skjedde først.",
+      "close": "Lukk"
     }
   }
 }

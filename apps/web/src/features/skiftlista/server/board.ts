@@ -1,7 +1,7 @@
 import "server-only"
 
 import { z } from "zod"
-
+import { chooseGroup } from "../domain/board"
 import {
   type BoardWeek,
   groupSchema,
@@ -41,17 +41,19 @@ function failure(code: string): BoardLoad {
  */
 export async function loadBoard({
   groupId,
+  lastUsed,
   week,
   withSuggestions,
 }: {
   groupId: number | null
+  lastUsed: number | null
   week: string
   withSuggestions: boolean
 }): Promise<BoardLoad> {
   const groups = await callShifts("/groups", z.array(groupSchema))
   if (!groups.ok) return failure(groups.code)
   if (groups.data.length === 0) return { status: "no-groups" }
-  const group = groups.data.find(g => g.group_id === groupId) ?? groups.data[0]
+  const group = chooseGroup(groups.data, groupId, lastUsed)
   const base = `/groups/${group.group_id}/weeks/${week}`
 
   const [board, pool, suggestions] = await Promise.all([

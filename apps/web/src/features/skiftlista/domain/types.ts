@@ -23,7 +23,12 @@ export const warningSchema = codeBodySchema.extend({
 })
 export type ShiftWarning = z.infer<typeof warningSchema>
 
-export const groupSchema = z.object({ group_id: z.number(), name: z.string() })
+export const groupSchema = z.object({
+  group_id: z.number(),
+  name: z.string(),
+  // The leader has a verv here this semester.
+  own: z.boolean().default(false),
+})
 export type ShiftGroup = z.infer<typeof groupSchema>
 
 const placementSchema = z.object({
