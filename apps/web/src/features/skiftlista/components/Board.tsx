@@ -972,6 +972,8 @@ function TrainsToggles({
   onToggle: (kind: "skjenker" | "skiftleder", on: boolean) => void
 }) {
   const t = useTranslations("Skiftlista.pool")
+  // Only approved skiftledere train, new members ("skjenker") or skiftledere.
+  if (member.qualifications.skiftleder !== "approved") return null
   const kinds = (["skjenker", "skiftleder"] as const).filter(
     kind => member.qualifications[kind] === "approved",
   )
