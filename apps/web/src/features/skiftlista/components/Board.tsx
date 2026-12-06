@@ -4,8 +4,10 @@ import { X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import {
   type ReactNode,
+  type RefObject,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react"
@@ -107,6 +109,8 @@ export function Board({
   const [reportOpen, setReportOpen] = useState(false)
   // A day picked in the header: the pool is sorted by the answers for that day.
   const [day, setDay] = useState<string | null>(null)
+  const poolRef = useRef<HTMLElement>(null)
+  const poolHeight = useFitToScreen(poolRef)
 
   // The board opens on this bar next time, unless the leader has their own.
   useEffect(() => {
@@ -795,11 +799,13 @@ export function Board({
         {/* Beside the board the pool stays in view and only its list scrolls,
             so the bottom of the pool is reached without scrolling the page. */}
         <aside
+          ref={poolRef}
           className={cn(
             card,
             "flex max-h-[36rem] min-h-0 flex-col gap-4 p-4 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:self-start",
             { "border-secondary": day !== null && !selected },
           )}
+          style={poolHeight ? { maxHeight: poolHeight } : undefined}
         >
           <h2 className="font-heading text-2xl">{t("pool.title")}</h2>
           {day && !selected ? (
@@ -872,6 +878,54 @@ export function Board({
       </div>
     </div>
   )
+}
+
+// Matches xl:top-24 on the pool, below the site's sticky header.
+const STICKY_TOP = 96
+const BOTTOM_GAP = 16
+// Below this the list would be too short to use; the pool then scrolls with the page.
+const MIN_POOL_HEIGHT = 420
+
+/**
+ * The height that keeps the pool beside the board fully on screen when the page
+ * opens, from where it starts down to the bottom of the window. Once the page
+ * is scrolled the pool sticks below the header with the same height. Only when
+ * the pool is beside the board (xl); below that it keeps its fixed height.
+ */
+function useFitToScreen(ref: RefObject<HTMLElement | null>): number | null {
+  const [height, setHeight] = useState<number | null>(null)
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 80rem)")
+    function measure() {
+      const element = ref.current
+      if (!element || !wide.matches) {
+        setHeight(null)
+        return
+      }
+      // The grid the pool sits in, not the pool: once stuck, the pool's own top
+      // is where it sticks, not where it starts.
+      const start = element.parentElement ?? element
+      const top = start.getBoundingClientRect().top + window.scrollY
+      const room = window.innerHeight - BOTTOM_GAP
+      setHeight(
+        Math.round(
+          Math.min(room - STICKY_TOP, Math.max(MIN_POOL_HEIGHT, room - top)),
+        ),
+      )
+    }
+    measure()
+    // Alerts and counters above the board move the pool when they come and go.
+    const observer = new ResizeObserver(measure)
+    observer.observe(document.body)
+    window.addEventListener("resize", measure)
+    wide.addEventListener("change", measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", measure)
+      wide.removeEventListener("change", measure)
+    }
+  }, [ref])
+  return height
 }
 
 function RowCells({
