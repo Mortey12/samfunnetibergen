@@ -903,7 +903,8 @@
       "remove": "Remove {name}",
       "placeAnyway": "Place anyway",
       "cancel": "Cancel",
-      "working": "Saving …"
+      "working": "Saving …",
+      "clearChoice": "Clear selection"
     },
     "board": {
       "free": "Open",
@@ -913,7 +914,17 @@
       "answers": "{want} want · {can} can · {cannot} can't",
       "cancelled": "Cancelled",
       "noShifts": "No shifts this week.",
-      "selectPlace": "Choose {kind} on {shift}"
+      "selectPlace": "Choose {kind} on {shift}",
+      "insert": "Place {name}",
+      "insertLabel": "Place {name} as {kind} on {shift}",
+      "replaces": "replaces {name}",
+      "answerOf": "{name}: {answer}",
+      "notes": {
+        "weekOff": "Off this week",
+        "cannot": "Answered can't",
+        "notQualified": "Not approved for this place",
+        "onlySkiftleder": "Approved shift leaders only"
+      }
     },
     "kinds": {
       "skiftleder": "Shift leader",
@@ -948,7 +959,9 @@
       "trainsSkiftleder": "Trains shift leaders",
       "needsShift": "Need a shift",
       "others": "Everyone else",
-      "noTrainerHere": "No trainer on this shift"
+      "noTrainerHere": "No trainer on this shift",
+      "chosenPerson": "Selected: {name}. Choose an open place to place them.",
+      "choosePerson": "Choose {name}"
     },
     "warnings": {
       "prerequisite_overridden": "Course overridden",

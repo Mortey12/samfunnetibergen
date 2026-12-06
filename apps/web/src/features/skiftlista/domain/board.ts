@@ -325,3 +325,45 @@ export function needsTrainingShift(member: PoolMember): boolean {
     member.shifts_this_week === 0
   )
 }
+
+export type FitNote = "weekOff" | "cannot" | "notQualified" | "onlySkiftleder"
+
+export type PlaceFit = {
+  answer: "want" | "can" | "cannot" | null
+  notes: FitNote[]
+  // good: answered want and nothing against; ok: can or no answer; poor: a note.
+  tone: "good" | "ok" | "poor"
+  // Someone off sick on the place, whom this person would replace.
+  replaces: string | null
+}
+
+/**
+ * How well the chosen person fits a free place, for when a leader picks the
+ * person first. Only a hint: Personal checks every rule when they are placed.
+ */
+export function placeFit(
+  member: PoolMember,
+  shift: BoardShift,
+  place: BoardPlace,
+): PlaceFit {
+  const answer = member.week_off
+    ? null
+    : (member.wishes[String(shift.shift_id)] ?? null)
+  const notes: FitNote[] = []
+  if (member.week_off) notes.push("weekOff")
+  if (answer === "cannot") notes.push("cannot")
+  const kind = place.place_kind
+  const qualified =
+    member.qualifications[kind] !== undefined ||
+    (member.trial !== null && kind !== "skiftleder")
+  if (!qualified) {
+    notes.push(kind === "skiftleder" ? "onlySkiftleder" : "notQualified")
+  }
+  const replaces = place.placements.find(p => p.absent)?.name ?? null
+  return {
+    answer,
+    notes,
+    tone: notes.length > 0 ? "poor" : answer === "want" ? "good" : "ok",
+    replaces,
+  }
+}

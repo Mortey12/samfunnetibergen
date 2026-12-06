@@ -29,6 +29,7 @@ import {
   osloDay,
   osloTime,
   type PoolFilter,
+  placeFit,
   rankPool,
   summarize,
   trainingRoles,
@@ -85,6 +86,8 @@ export function Board({
   const router = useRouter()
   const pathname = usePathname()
   const [selected, setSelected] = useState<Selected | null>(null)
+  // The person chosen first, when a leader starts from the pool.
+  const [chosen, setChosen] = useState<number | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [filters, setFilters] = useState<PoolFilter[]>([])
   const [search, setSearch] = useState("")
@@ -100,6 +103,7 @@ export function Board({
     () => new Map(pool.map(m => [m.volunteer_id, m])),
     [pool],
   )
+  const chosenMember = chosen === null ? undefined : members.get(chosen)
   const suggestedFor = useMemo(
     () => new Map((suggestions ?? []).map(s => [s.place_id, s])),
     [suggestions],
@@ -141,7 +145,10 @@ export function Board({
     startTransition(async () => {
       const answer = await action()
       if (answer.ok) {
-        if (!keepSelected) setSelected(null)
+        if (!keepSelected) {
+          setSelected(null)
+          setChosen(null)
+        }
       } else {
         setFailure({
           code: answer.code,
@@ -153,9 +160,7 @@ export function Board({
     })
   }
 
-  function place(volunteerId: number, override = false) {
-    if (!selected) return
-    const placeId = selected.place.place_id
+  function placeOn(placeId: number, volunteerId: number, override = false) {
     run(
       () =>
         placeVolunteer({
@@ -164,8 +169,12 @@ export function Board({
           override,
           version: week.version,
         }),
-      () => place(volunteerId, true),
+      () => placeOn(placeId, volunteerId, true),
     )
+  }
+
+  function place(volunteerId: number) {
+    if (selected) placeOn(selected.place.place_id, volunteerId)
   }
 
   function showSuggestions(show: boolean) {
@@ -193,15 +202,29 @@ export function Board({
       <li key={member.volunteer_id}>
         <button
           type="button"
-          disabled={!selected || pending}
-          onClick={() => place(member.volunteer_id)}
+          disabled={pending}
+          aria-pressed={selected ? undefined : chosen === member.volunteer_id}
+          aria-label={
+            selected ? undefined : t("pool.choosePerson", { name: member.name })
+          }
+          onClick={() =>
+            selected
+              ? place(member.volunteer_id)
+              : setChosen(
+                  chosen === member.volunteer_id ? null : member.volunteer_id,
+                )
+          }
           className={cn(
             selectionControlVariants({
               selected: false,
               size: "none",
             }),
             "flex w-full items-start justify-between gap-2 px-3 py-2 text-left",
-            { "border-primary": member.trial !== null },
+            {
+              "border-primary": member.trial !== null,
+              "border-2 border-primary bg-primary/10":
+                chosen === member.volunteer_id,
+            },
           )}
         >
           <span className="flex flex-col">
@@ -384,6 +407,16 @@ export function Board({
           <AlertDescription>{t("actions.noSuggestions")}</AlertDescription>
         </Alert>
       )}
+      {chosenMember && (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <p>{t("pool.chosenPerson", { name: chosenMember.name })}</p>
+            <Button onClick={() => setChosen(null)} size="sm" variant="neutral">
+              {t("actions.clearChoice")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       {failure && (
         <Alert variant="destructive">
           <AlertDescription>
@@ -457,6 +490,9 @@ export function Board({
                         const isSelected =
                           selected?.place.place_id === place.place_id
                         const suggestion = suggestedFor.get(place.place_id)
+                        const fit = chosenMember
+                          ? placeFit(chosenMember, shift, place)
+                          : null
                         return (
                           <div
                             key={place.place_id}
@@ -540,33 +576,80 @@ export function Board({
                             {free && !shift.cancelled && (
                               <button
                                 type="button"
-                                aria-pressed={isSelected}
-                                aria-label={t("board.selectPlace", {
-                                  kind: t(`kinds.${place.place_kind}`),
-                                  shift: `${dayLabel.format(new Date(`${osloDay(shift.starts_at)}T12:00:00Z`))} ${shift.title} ${osloTime(shift.starts_at)}`,
-                                })}
+                                aria-pressed={
+                                  chosenMember ? undefined : isSelected
+                                }
+                                aria-label={t(
+                                  chosenMember
+                                    ? "board.insertLabel"
+                                    : "board.selectPlace",
+                                  {
+                                    name: chosenMember?.name ?? "",
+                                    kind: t(`kinds.${place.place_kind}`),
+                                    shift: `${dayLabel.format(new Date(`${osloDay(shift.starts_at)}T12:00:00Z`))} ${shift.title} ${osloTime(shift.starts_at)}`,
+                                  },
+                                )}
+                                disabled={pending}
                                 onClick={() =>
-                                  setSelected(
-                                    isSelected ? null : { place, shift },
-                                  )
+                                  chosenMember
+                                    ? placeOn(
+                                        place.place_id,
+                                        chosenMember.volunteer_id,
+                                      )
+                                    : setSelected(
+                                        isSelected ? null : { place, shift },
+                                      )
                                 }
                                 className={cn(
                                   "focus-brutal flex flex-col items-start rounded-base border-2 border-dashed px-2 py-1 text-left text-sm",
-                                  isSelected
-                                    ? "border-primary text-primary"
-                                    : suggestion
-                                      ? "border-primary/50 bg-primary/5"
-                                      : "border-border text-foreground-muted",
+                                  fit
+                                    ? {
+                                        "border-success bg-success/10":
+                                          fit.tone === "good",
+                                        "border-secondary": fit.tone === "ok",
+                                        "border-border opacity-60":
+                                          fit.tone === "poor",
+                                      }
+                                    : isSelected
+                                      ? "border-primary text-primary"
+                                      : suggestion
+                                        ? "border-primary/50 bg-primary/5"
+                                        : "border-border text-foreground-muted",
                                 )}
                               >
                                 <span className="text-xs uppercase tracking-widest">
                                   {t(`kinds.${place.place_kind}`)}
                                 </span>
-                                {isSelected
-                                  ? t("board.choose")
-                                  : suggestion
-                                    ? `${t("board.suggested")}${suggestion.role ? ` (${t(`roles.${suggestion.role}`)})` : ""}: ${names.get(suggestion.volunteer_id) ?? ""}`
-                                    : t("board.free")}
+                                {fit && chosenMember ? (
+                                  <>
+                                    <span className="font-heading">
+                                      {t("board.insert", {
+                                        name: chosenMember.name,
+                                      })}
+                                    </span>
+                                    {fit.replaces && (
+                                      <span className="text-xs text-foreground-muted">
+                                        {t("board.replaces", {
+                                          name: fit.replaces,
+                                        })}
+                                      </span>
+                                    )}
+                                    {fit.notes.map(note => (
+                                      <span
+                                        key={note}
+                                        className="text-xs text-primary"
+                                      >
+                                        {t(`board.notes.${note}`)}
+                                      </span>
+                                    ))}
+                                  </>
+                                ) : isSelected ? (
+                                  t("board.choose")
+                                ) : suggestion ? (
+                                  `${t("board.suggested")}${suggestion.role ? ` (${t(`roles.${suggestion.role}`)})` : ""}: ${names.get(suggestion.volunteer_id) ?? ""}`
+                                ) : (
+                                  t("board.free")
+                                )}
                               </button>
                             )}
                           </div>
@@ -589,6 +672,16 @@ export function Board({
                       <span className="text-xs text-foreground-muted">
                         {t("board.answers", shift.wish_counts)}
                       </span>
+                      {chosenMember && (
+                        <span className="text-xs font-heading">
+                          {t("board.answerOf", {
+                            name: chosenMember.name,
+                            answer: t(
+                              `wish.${(chosenMember.week_off ? null : chosenMember.wishes[String(shift.shift_id)]) ?? "none"}`,
+                            ).toLocaleLowerCase(locale),
+                          })}
+                        </span>
+                      )}
                     </div>
                   )}
                 </RowCells>

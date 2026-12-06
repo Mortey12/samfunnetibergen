@@ -6,6 +6,7 @@ import {
   isoWeekNumber,
   needsTrainingShift,
   parseWeek,
+  placeFit,
   rankPool,
   summarize,
   trainingRoles,
@@ -377,6 +378,50 @@ describe("rankPool and the bar's own people", () => {
     expect(rankPool(pool, context, 7).map(m => m.name)).toEqual([
       "Berit",
       "Anna",
+    ])
+  })
+})
+
+describe("placeFit", () => {
+  const day = shift(21, "Dagskift", "2026-12-14T10:30:00Z", [
+    [],
+    ["Sara H. (syk)"],
+  ])
+  const [skiftlederPlace, skjenkerPlace] = day.places
+
+  it("is good for someone who wants it and may take the place", () => {
+    const kari = member("Kari", { wishes: { "21": "want" } })
+    expect(placeFit(kari, day, skjenkerPlace)).toEqual({
+      answer: "want",
+      notes: [],
+      tone: "good",
+      replaces: "Sara H. (syk)",
+    })
+  })
+
+  it("is poor when they said cannot, have the week off, or lack the qualification", () => {
+    const kari = member("Kari", { wishes: { "21": "cannot" } })
+    expect(placeFit(kari, day, skjenkerPlace).notes).toEqual(["cannot"])
+    expect(placeFit(kari, day, skiftlederPlace).notes).toEqual([
+      "cannot",
+      "onlySkiftleder",
+    ])
+    const off = member("Ola", { week_off: true, wishes: { "21": "want" } })
+    expect(placeFit(off, day, skjenkerPlace)).toMatchObject({
+      answer: null,
+      notes: ["weekOff"],
+      tone: "poor",
+    })
+  })
+
+  it("lets someone on trial take an ordinary place but not the skiftleder place", () => {
+    const nora = member("Nora", {
+      qualifications: {},
+      trial: { ends_on: "2026-12-25", has_trial_shift: false },
+    })
+    expect(placeFit(nora, day, skjenkerPlace).tone).toBe("ok")
+    expect(placeFit(nora, day, skiftlederPlace).notes).toEqual([
+      "onlySkiftleder",
     ])
   })
 })
