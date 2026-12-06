@@ -927,7 +927,7 @@
         "onlySkiftleder": "Approved shift leaders only"
       },
       "missingCourse": "Missing {name}",
-      "wants": "Wants the shift:"
+      "requests": "{count, plural, one {# asks for the shift} other {# ask for the shift}}"
     },
     "kinds": {
       "skiftleder": "Shift leader",
@@ -970,7 +970,8 @@
       "sortedByDay": "Sorted by answers for {day}.",
       "clearDay": "Clear day",
       "suggestedHere": "Suggested here",
-      "alsoWants": "Also wants: {days}"
+      "alsoWants": "Also wants: {days}",
+      "requested": "Asks for the shift"
     },
     "warnings": {
       "prerequisite_overridden": "Course overridden",

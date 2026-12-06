@@ -52,6 +52,7 @@ function shift(
         warnings: [],
       })),
     })),
+    requested_by: [],
     wish_counts: { want: 0, can: 0, cannot: 0, unanswered: 0 },
     warnings,
   }
@@ -524,6 +525,9 @@ describe("the whole week in the pool", () => {
     expect(otherOptions(onlyMonday, weekIds, [1])).toBe(0)
     expect(otherOptions(alsoTuesday, weekIds, [1])).toBe(1)
     expect(otherWantDays(alsoTuesday, WEEK.shifts, [1])).toEqual(["2026-12-15"])
+    // Another shift the same day is not another day.
+    const bothMonday = member("Cy", { wishes: { "1": "want", "2": "want" } })
+    expect(otherWantDays(bothMonday, WEEK.shifts, [1])).toEqual([])
     expect(otherWantDays(onlyMonday, WEEK.shifts, [1])).toEqual([])
   })
 
@@ -541,6 +545,20 @@ describe("the whole week in the pool", () => {
       rankPool([onlyMonday, alsoTuesday], { ...context, suggested: 2 }, 7).map(
         m => m.name,
       ),
+    ).toEqual(["Bo", "Ada"])
+  })
+
+  it("puts whoever asked for the shift after publishing first", () => {
+    const context = {
+      shiftId: 1,
+      kind: "skjenker" as const,
+      trainedOnShift: [],
+      weekShiftIds: weekIds,
+      suggested: 3,
+      requested: [2],
+    }
+    expect(
+      rankPool([onlyMonday, alsoTuesday], context, 7).map(m => m.name),
     ).toEqual(["Bo", "Ada"])
   })
 

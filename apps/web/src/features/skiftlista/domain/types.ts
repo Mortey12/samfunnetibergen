@@ -62,6 +62,8 @@ const shiftSchema = z.object({
   ends_at: z.string(),
   cancelled: z.boolean(),
   places: z.array(placeSchema),
+  // Who asked for the shift after the week was published and is not on it.
+  requested_by: z.array(z.number()).default([]),
   wish_counts: z.object({
     want: z.number(),
     can: z.number(),

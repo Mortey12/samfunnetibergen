@@ -258,6 +258,8 @@ export type PoolContext = {
   trainedOnShift: string[]
   // Whom the engine suggests for this place, planning the whole week at once.
   suggested?: number | null
+  // Who asked for the shift after the week was published.
+  requested?: number[]
   // Every shift of the week, to count each person's other options.
   weekShiftIds?: number[]
 } | null
@@ -283,9 +285,10 @@ function compareKeys(a: (number | string)[], b: (number | string)[]): number {
  * answer, and cannot or a week off; within that, someone in
  * training for the kind first when someone on the shift trains them, then
  * whoever has the fewest other shifts they want or can take this week, then
- * fewer shifts this week and this month. Names break ties. The engine's choice
- * for the place comes first of all: it has weighed the whole week, so the one
- * who can only this day gets it before the one who can other days too.
+ * fewer shifts this week and this month. Names break ties. Those who asked for
+ * the shift after it was published come first of all, then the engine's choice
+ * for the place: it has weighed the whole week, so the one who can only this
+ * day gets it before the one who can other days too.
  */
 export function rankPool(
   pool: PoolMember[],
@@ -310,6 +313,7 @@ export function rankPool(
       member.qualifications[context.kind] === "in_training" || onTrialHere
     const answer = member.wishes[String(context.shiftId)]
     return [
+      context.requested?.includes(member.volunteer_id) ? 0 : 1,
       member.volunteer_id === context.suggested ? 0 : 1,
       qualified ? 0 : 1,
       member.member_of === groupId ? 0 : 1,
@@ -343,6 +347,7 @@ export function otherOptions(
 
 /**
  * The other days of the week someone wants to work, for "Vil også: tir, tor".
+ * The days of the shifts in ``exclude`` are left out.
  */
 export function otherWantDays(
   member: PoolMember,
@@ -350,11 +355,16 @@ export function otherWantDays(
   exclude: number[],
 ): string[] {
   if (member.week_off) return []
+  const excludedDays = new Set(
+    shifts
+      .filter(s => exclude.includes(s.shift_id))
+      .map(s => osloDay(s.starts_at)),
+  )
   const days = shifts
     .filter(
       s =>
         !s.cancelled &&
-        !exclude.includes(s.shift_id) &&
+        !excludedDays.has(osloDay(s.starts_at)) &&
         member.wishes[String(s.shift_id)] === "want",
     )
     .map(s => osloDay(s.starts_at))

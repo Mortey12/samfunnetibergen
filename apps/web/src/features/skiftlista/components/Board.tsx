@@ -197,6 +197,7 @@ export function Board({
                     .flatMap(p => members.get(p.volunteer_id)?.trains ?? []),
                 ),
                 suggested: suggestedHere,
+                requested: selected.shift.requested_by,
                 weekShiftIds,
               }
             : null,
@@ -279,20 +280,6 @@ export function Board({
       : t("errors.generic")
   }
 
-  // People who want a shift and are not on it: in a published week, those who
-  // asked for it in the app.
-  function wantsShift(shift: BoardShift): PoolMember[] {
-    const onShift = new Set(
-      shift.places.flatMap(place => place.placements.map(p => p.volunteer_id)),
-    )
-    return pool.filter(
-      m =>
-        m.wishes[String(shift.shift_id)] === "want" &&
-        !m.week_off &&
-        !onShift.has(m.volunteer_id),
-    )
-  }
-
   function place(volunteerId: number) {
     if (selected) placeOn(selected.place.place_id, volunteerId)
   }
@@ -353,6 +340,14 @@ export function Board({
         >
           <span className="flex flex-col">
             <span className="font-heading">{member.name}</span>
+            {selected?.shift.requested_by.includes(member.volunteer_id) && (
+              <Tag
+                className="w-fit text-xs normal-case tracking-normal"
+                variant="outline"
+              >
+                {t("pool.requested")}
+              </Tag>
+            )}
             {suggestedHere === member.volunteer_id && (
               <Tag
                 className="w-fit text-xs normal-case tracking-normal"
@@ -445,6 +440,7 @@ export function Board({
         <button
           type="button"
           disabled={pending}
+          aria-label={t("qualifications.title", { name: member.name })}
           onClick={() => setQualifying(member.volunteer_id)}
           className="mt-1 text-xs text-foreground-muted underline underline-offset-2 hover:text-foreground"
         >
@@ -594,7 +590,7 @@ export function Board({
           </AlertDescription>
         </Alert>
       )}
-      {failure && (
+      {failure && !qualifyingMember && (
         <Alert variant="destructive">
           <AlertDescription>
             <p>{errorText}</p>
@@ -616,6 +612,7 @@ export function Board({
       {qualifyingMember && (
         <QualificationsDialog
           disabled={pending}
+          error={errorText}
           member={qualifyingMember}
           onClose={() => setQualifying(null)}
           onChange={(kind, status) =>
@@ -902,42 +899,15 @@ export function Board({
                       </span>
                       {week.state === "published" &&
                         !shift.cancelled &&
-                        wantsShift(shift).length > 0 && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-xs font-heading">
-                              {t("board.wants")}
-                            </span>
-                            <div className="flex flex-wrap gap-1">
-                              {wantsShift(shift).map(m => (
-                                <button
-                                  key={m.volunteer_id}
-                                  type="button"
-                                  disabled={pending}
-                                  aria-pressed={chosen === m.volunteer_id}
-                                  aria-label={t("pool.choosePerson", {
-                                    name: m.name,
-                                  })}
-                                  onClick={() =>
-                                    setChosen(
-                                      chosen === m.volunteer_id
-                                        ? null
-                                        : m.volunteer_id,
-                                    )
-                                  }
-                                  className={cn(
-                                    selectionControlVariants({
-                                      selected: chosen === m.volunteer_id,
-                                      size: "none",
-                                      appearance: "soft",
-                                    }),
-                                    "px-2 py-0.5 text-xs",
-                                  )}
-                                >
-                                  {m.name}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
+                        shift.requested_by.length > 0 && (
+                          <Tag
+                            className="w-fit text-xs normal-case tracking-normal"
+                            variant="outline"
+                          >
+                            {t("board.requests", {
+                              count: shift.requested_by.length,
+                            })}
+                          </Tag>
                         )}
                       {chosenMember && (
                         <span className="text-xs font-heading">
@@ -1240,11 +1210,14 @@ const QUALIFICATION_KINDS = ["skjenker", "skiftleder", "kokk"] as const
 function QualificationsDialog({
   member,
   disabled,
+  error,
   onChange,
   onClose,
 }: {
   member: PoolMember
   disabled: boolean
+  // What went wrong with the last change, shown in the dialog.
+  error: string | null
   onChange: (
     kind: (typeof QUALIFICATION_KINDS)[number],
     status: QualificationChoice,
@@ -1266,6 +1239,11 @@ function QualificationsDialog({
         <p className="text-sm text-foreground-muted">
           {t("qualifications.intro")}
         </p>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
         {QUALIFICATION_KINDS.map(kind => (
           <div key={kind} className="flex flex-col gap-1">
             <span id={`q-${kind}`} className="font-heading">
