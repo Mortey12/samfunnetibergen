@@ -969,6 +969,8 @@
       "showDay": "Show the answers for {day}",
       "sortedByDay": "Sorted by answers for {day}.",
       "clearDay": "Clear day",
+      "copyDayLink": "Copy link to free places",
+      "dayLinkCopied": "Link copied. Paste it in Slack.",
       "suggestedHere": "Suggested here",
       "alsoWants": "Also wants: {days}",
       "requested": "Asks for the shift",

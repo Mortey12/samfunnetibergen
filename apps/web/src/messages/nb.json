@@ -966,6 +966,8 @@
       "showDay": "Vis svarene for {day}",
       "sortedByDay": "Sortert etter svar for {day}.",
       "clearDay": "Fjern dag",
+      "copyDayLink": "Kopier lenke til ledige plasser",
+      "dayLinkCopied": "Lenke kopiert. Lim den inn i Slack.",
       "suggestedHere": "Foreslått her",
       "alsoWants": "Vil også: {days}",
       "requested": "Spør om skiftet",

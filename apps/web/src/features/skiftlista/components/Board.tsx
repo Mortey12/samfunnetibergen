@@ -67,6 +67,7 @@ import type {
   ShiftWarning,
   Suggestion,
 } from "../domain/types"
+import { DayLinkButton } from "./DayLinkButton"
 
 type Selected = { place: BoardPlace; shift: BoardShift }
 type Failure = {
@@ -1146,6 +1147,10 @@ export function Board({
                   })
                 : t("pool.pickPlace")}
             </p>
+          )}
+          {/* Free places are offered to volunteers only in published weeks. */}
+          {day && !selected && week.state === "published" && day >= today && (
+            <DayLinkButton link={{ groupId: week.group_id, day }} />
           )}
           <Input
             aria-label={t("pool.search")}
