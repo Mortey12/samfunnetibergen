@@ -11,6 +11,8 @@ it.each([
   "https://samfunnetibergen-samfunnetibergen.vercel.app/en",
   "/nb/arrangementer/statistikk",
   "https://www.samfunnetibergen.no/en/arrangementer/statistikk?periode=7",
+  "/nb/skiftlista",
+  "https://www.samfunnetibergen.no/en/skiftlista?bar=7&uke=2027-01-11",
 ])("excludes %s", url => {
   expect(isTrackingExcluded(url)).toBe(true)
 })
@@ -21,6 +23,7 @@ it.each([
   "/infoskjerm-guide",
   "/nb/rom/book",
   "/nb/arrangementer/statistikk-kveld",
+  "/nb/skiftlistaer",
 ])("keeps tracking for %s", url => {
   expect(isTrackingExcluded(url)).toBe(false)
 })

@@ -49,7 +49,9 @@ export function isTrackingExcluded(url: string | undefined): boolean {
       pathname === "/infoskjerm" ||
       pathname.startsWith("/infoskjerm/") ||
       // Admins reading statistics must not inflate the numbers they read.
-      /^\/(?:nb|en)\/arrangementer\/statistikk(?:\/|$)/.test(pathname)
+      /^\/(?:nb|en)\/arrangementer\/statistikk(?:\/|$)/.test(pathname) ||
+      // The Skiftlista leader page shows volunteers' names and answers.
+      /^\/(?:nb|en)\/skiftlista(?:\/|$)/.test(pathname)
     )
   } catch {
     return false
