@@ -44,10 +44,15 @@ export function shiftsUrl(path: string): string {
   return `${personalAppBaseUrl()}/api/v1/shifts${path}`
 }
 
-export function personalLoginUrl(next = "/skiftlista"): string {
-  // The hosted demo serves Personal's login under this site's address.
+/** A page in Personal, such as `/` for Oversikt. */
+export function personalPageUrl(path: string): string {
+  // The hosted demo serves Personal's pages under this site's address.
   const base = skiftlistaDemo() ? "" : personalAppBaseUrl()
-  return `${base}/login?next=${encodeURIComponent(next)}`
+  return `${base}${path}`
+}
+
+export function personalLoginUrl(next = "/skiftlista"): string {
+  return personalPageUrl(`/login?next=${encodeURIComponent(next)}`)
 }
 
 function versionFrom(response: Response): number | null {
