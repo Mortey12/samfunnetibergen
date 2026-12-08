@@ -76,7 +76,7 @@ export function parseWeek(value: string | string[] | undefined, today: string) {
 
 export type BoardGrid = {
   days: string[]
-  rows: { title: string; cells: BoardShift[][] }[]
+  rows: { title: string; cells: BoardShift[][]; slots: string[] | null }[]
 }
 
 /** Start times this close together (minutes) share a row, like 19:30 and 20:30. */
@@ -124,9 +124,47 @@ export function buildGrid(week: BoardWeek): BoardGrid {
           )
           .sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
       )
-      return { title: commonTitle(cells.flat()), cells }
+      return { title: commonTitle(cells.flat()), cells, slots: rowSlots(cells) }
     }),
   }
+}
+
+/**
+ * Each place's line in its row: the kind and its number among the shift's
+ * places of that kind, like "skjenker#1" for the second skjenker.
+ */
+export function placeSlots(shift: BoardShift): string[] {
+  const seen = new Map<string, number>()
+  return shift.places.map(place => {
+    const n = seen.get(place.place_kind) ?? 0
+    seen.set(place.place_kind, n + 1)
+    return `${place.place_kind}#${n}`
+  })
+}
+
+/**
+ * The lines of a row, so the skiftleder, the first skjenker and so on line up
+ * across the days: every kind in the order it first appears, as many times as
+ * the day with the most of it. Null when a day has two shifts in the row; they
+ * are stacked as they are.
+ */
+export function rowSlots(cells: BoardShift[][]): string[] | null {
+  if (cells.some(cell => cell.length > 1)) return null
+  const most = new Map<string, number>()
+  for (const shift of cells.flat()) {
+    const counts = new Map<string, number>()
+    for (const place of shift.places) {
+      counts.set(place.place_kind, (counts.get(place.place_kind) ?? 0) + 1)
+    }
+    for (const [kind, count] of counts) {
+      if (!most.has(kind) || (most.get(kind) ?? 0) < count) {
+        most.set(kind, count)
+      }
+    }
+  }
+  return [...most].flatMap(([kind, count]) =>
+    Array.from({ length: count }, (_, n) => `${kind}#${n}`),
+  )
 }
 
 function commonTitle(shifts: BoardShift[]): string {

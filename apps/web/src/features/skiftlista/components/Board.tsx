@@ -3,6 +3,7 @@
 import { ArrowLeftRight, Clock, X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  Fragment,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -51,6 +52,7 @@ import {
   otherWantDays,
   type PoolFilter,
   placeFit,
+  placeSlots,
   rankByDay,
   rankPool,
   summarize,
@@ -761,15 +763,25 @@ export function Board({
                   title={row.title}
                   days={grid.days}
                   cells={row.cells}
+                  slots={row.slots}
                   activeDay={day}
                 >
-                  {(shift: BoardShift) => (
+                  {(shift: BoardShift, slots: string[] | null) => (
                     <div
-                      className={cn(card, "flex flex-col gap-2 p-2", {
-                        "opacity-60": shift.cancelled,
-                      })}
+                      style={lineSpan(slots)}
+                      className={cn(
+                        card,
+                        "p-2",
+                        slots
+                          ? "grid grid-rows-subgrid"
+                          : "flex flex-col gap-2",
+                        { "opacity-60": shift.cancelled },
+                      )}
                     >
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <div
+                        style={slots ? { gridRow: 1 } : undefined}
+                        className="flex items-baseline justify-between gap-2 text-sm"
+                      >
                         <span className="text-foreground-muted">
                           {osloTime(shift.starts_at)}–{osloTime(shift.ends_at)}
                           {shift.title !== row.title && (
@@ -782,7 +794,7 @@ export function Board({
                           <Tag variant="outline">{t("board.cancelled")}</Tag>
                         )}
                       </div>
-                      {shift.places.map(place => {
+                      {shift.places.map((place, placeIndex) => {
                         const free = isFree(place)
                         const isSelected =
                           selected?.place.place_id === place.place_id
@@ -793,6 +805,16 @@ export function Board({
                         return (
                           <div
                             key={place.place_id}
+                            style={
+                              slots
+                                ? {
+                                    gridRow:
+                                      slots.indexOf(
+                                        placeSlots(shift)[placeIndex],
+                                      ) + 2,
+                                  }
+                                : undefined
+                            }
                             className="flex flex-col gap-1"
                           >
                             {place.placements.map(p => (
@@ -1084,60 +1106,70 @@ export function Board({
                           </div>
                         )
                       })}
-                      {shift.warnings.map(w => (
-                        <Tag
-                          key={`${w.code}-${JSON.stringify(w.data)}`}
-                          className={cn(
-                            "max-w-full text-left text-xs whitespace-normal normal-case tracking-normal",
-                            w.severity !== "problem" && warningTag,
-                          )}
-                          variant={
-                            w.severity === "problem" ? "destructive" : "neutral"
-                          }
-                        >
-                          {warningText(w)}
-                        </Tag>
-                      ))}
-                      <span className="text-xs text-foreground-muted">
-                        {t("board.answers", shift.wish_counts)}
-                      </span>
-                      {week.state === "published" &&
-                        !shift.cancelled &&
-                        shift.requested_by.length > 0 && (
-                          <button
-                            type="button"
-                            disabled={pending}
-                            aria-label={t("board.showRequests")}
-                            onClick={() => {
-                              setChosen(null)
-                              setSelected({
-                                place:
-                                  shift.places.find(isFree) ?? shift.places[0],
-                                shift,
-                              })
-                            }}
-                            className="focus-brutal w-fit rounded-base"
+                      <div
+                        style={
+                          slots ? { gridRow: slots.length + 2 } : undefined
+                        }
+                        className="flex flex-col gap-2"
+                      >
+                        {shift.warnings.map(w => (
+                          <Tag
+                            key={`${w.code}-${JSON.stringify(w.data)}`}
+                            className={cn(
+                              "max-w-full text-left text-xs whitespace-normal normal-case tracking-normal",
+                              w.severity !== "problem" && warningTag,
+                            )}
+                            variant={
+                              w.severity === "problem"
+                                ? "destructive"
+                                : "neutral"
+                            }
                           >
-                            <Tag
-                              className="w-fit text-xs normal-case tracking-normal underline underline-offset-2"
-                              variant="outline"
-                            >
-                              {t("board.requests", {
-                                count: shift.requested_by.length,
-                              })}
-                            </Tag>
-                          </button>
-                        )}
-                      {chosenMember && (
-                        <span className="text-xs font-heading">
-                          {t("board.answerOf", {
-                            name: chosenMember.name,
-                            answer: t(
-                              `wish.${(chosenMember.week_off ? null : chosenMember.wishes[String(shift.shift_id)]) ?? "none"}`,
-                            ).toLocaleLowerCase(locale),
-                          })}
+                            {warningText(w)}
+                          </Tag>
+                        ))}
+                        <span className="text-xs text-foreground-muted">
+                          {t("board.answers", shift.wish_counts)}
                         </span>
-                      )}
+                        {week.state === "published" &&
+                          !shift.cancelled &&
+                          shift.requested_by.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={pending}
+                              aria-label={t("board.showRequests")}
+                              onClick={() => {
+                                setChosen(null)
+                                setSelected({
+                                  place:
+                                    shift.places.find(isFree) ??
+                                    shift.places[0],
+                                  shift,
+                                })
+                              }}
+                              className="focus-brutal w-fit rounded-base"
+                            >
+                              <Tag
+                                className="w-fit text-xs normal-case tracking-normal underline underline-offset-2"
+                                variant="outline"
+                              >
+                                {t("board.requests", {
+                                  count: shift.requested_by.length,
+                                })}
+                              </Tag>
+                            </button>
+                          )}
+                        {chosenMember && (
+                          <span className="text-xs font-heading">
+                            {t("board.answerOf", {
+                              name: chosenMember.name,
+                              answer: t(
+                                `wish.${(chosenMember.week_off ? null : chosenMember.wishes[String(shift.shift_id)]) ?? "none"}`,
+                              ).toLocaleLowerCase(locale),
+                            })}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   )}
                 </RowCells>
@@ -1282,18 +1314,26 @@ function useFitToScreen(ref: RefObject<HTMLElement | null>): number | null {
   return height
 }
 
+/** A row's cards span its lines: the time, one line per place, then warnings. */
+function lineSpan(slots: string[] | null) {
+  return slots ? { gridRow: `span ${slots.length + 2}` } : undefined
+}
+
 function RowCells({
   title,
   days,
   cells,
+  slots,
   activeDay,
   children,
 }: {
   title: string
   days: string[]
   cells: BoardShift[][]
+  // With lines, the same place sits on the same line every day (CSS subgrid).
+  slots: string[] | null
   activeDay: string | null
-  children: (shift: BoardShift) => ReactNode
+  children: (shift: BoardShift, slots: string[] | null) => ReactNode
 }) {
   return (
     <>
@@ -1302,13 +1342,23 @@ function RowCells({
       {days.map((day, i) => (
         <div
           key={`${title}-${day}`}
-          className={cn("flex flex-col gap-2 rounded-base", {
-            "bg-secondary/30 outline-4 outline-secondary/30": day === activeDay,
-          })}
+          style={lineSpan(slots)}
+          className={cn(
+            "rounded-base",
+            slots ? "grid grid-rows-subgrid" : "flex flex-col gap-2",
+            {
+              "bg-secondary/30 outline-4 outline-secondary/30":
+                day === activeDay,
+            },
+          )}
         >
-          {cells[i].map(shift => (
-            <div key={shift.shift_id}>{children(shift)}</div>
-          ))}
+          {cells[i].map(shift =>
+            slots ? (
+              <Fragment key={shift.shift_id}>{children(shift, slots)}</Fragment>
+            ) : (
+              <div key={shift.shift_id}>{children(shift, null)}</div>
+            ),
+          )}
         </div>
       ))}
     </>

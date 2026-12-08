@@ -13,6 +13,7 @@ import {
   otherWantDays,
   parseWeek,
   placeFit,
+  placeSlots,
   rankByDay,
   rankPool,
   summarize,
@@ -168,6 +169,40 @@ describe("buildGrid rows by time", () => {
     const grid = buildGrid(week)
     expect(grid.rows).toHaveLength(1)
     expect(grid.rows[0].title).toBe("Pub")
+  })
+})
+
+describe("buildGrid lines", () => {
+  it("lines up the skiftleder and each skjenker across the days", () => {
+    const week: BoardWeek = {
+      ...WEEK,
+      shifts: [
+        shift(1, "Pub", "2026-12-14T18:30:00Z", [["A"], ["B"]]),
+        shift(2, "Pub", "2026-12-15T18:30:00Z", [[], [], []]),
+      ],
+    }
+    const grid = buildGrid(week)
+    expect(grid.rows[0].slots).toEqual([
+      "skiftleder#0",
+      "skjenker#0",
+      "skjenker#1",
+    ])
+    expect(placeSlots(week.shifts[1])).toEqual([
+      "skiftleder#0",
+      "skjenker#0",
+      "skjenker#1",
+    ])
+  })
+
+  it("stacks as before when a day has two shifts in one row", () => {
+    const week: BoardWeek = {
+      ...WEEK,
+      shifts: [
+        shift(1, "Pub", "2026-12-14T18:30:00Z", [[]]),
+        shift(2, "Pub", "2026-12-14T19:30:00Z", [[]]),
+      ],
+    }
+    expect(buildGrid(week).rows[0].slots).toBeNull()
   })
 })
 
