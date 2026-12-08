@@ -8,6 +8,7 @@ import {
   getLocaleStaticParams,
   resolvePageLocale,
 } from "@/lib/app-locale"
+import { skiftlistaDemo } from "@/lib/skiftlista-demo"
 
 export const generateMetadata = rootMetadata
 
@@ -33,6 +34,12 @@ export default async function InternalLayout({
       <NextIntlClientProvider messages={messages}>
         <Providers>
           <div className="flex min-h-screen flex-col bg-card">
+            {skiftlistaDemo() && (
+              // As on Personal's pages in the demo.
+              <div className="border-b border-amber-300 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-900">
+                Demo, falske data. Ingen ekte personer.
+              </div>
+            )}
             <InternalHeader />
             <main className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col px-4 py-6 lg:px-8 lg:py-8">
               {children}

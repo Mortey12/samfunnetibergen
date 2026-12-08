@@ -1,6 +1,7 @@
 import Image from "next/image"
 import { getTranslations } from "next-intl/server"
 
+import { skiftlistaDemo } from "@/lib/skiftlista-demo"
 import { cn } from "@/lib/utils"
 import { logOut } from "../actions/session"
 import { meSchema } from "../domain/types"
@@ -18,6 +19,9 @@ const PERSONAL_PAGES = [
   { key: "agent", path: "/agent", admin: true },
   { key: "email", path: "/email-deliveries", admin: true },
 ] as const
+
+// Personal hides these in the demo too.
+const NOT_IN_DEMO: readonly string[] = ["spotify", "agent"]
 
 const pill =
   "inline-flex min-h-11 items-center rounded-full px-5 text-sm font-medium whitespace-nowrap no-underline"
@@ -53,17 +57,19 @@ export async function InternalHeader() {
             aria-label={t("label")}
             className="flex min-w-0 items-center justify-start gap-3 overflow-x-auto xl:justify-center"
           >
-            {PERSONAL_PAGES.filter(page => !page.admin || me?.admin).map(
-              page => (
-                <a
-                  className={link}
-                  href={personalPageUrl(page.path)}
-                  key={page.key}
-                >
-                  {t(page.key)}
-                </a>
-              ),
-            )}
+            {PERSONAL_PAGES.filter(
+              page =>
+                (!page.admin || me?.admin) &&
+                !(skiftlistaDemo() && NOT_IN_DEMO.includes(page.key)),
+            ).map(page => (
+              <a
+                className={link}
+                href={personalPageUrl(page.path)}
+                key={page.key}
+              >
+                {t(page.key)}
+              </a>
+            ))}
             <span
               aria-current="page"
               className={cn(
