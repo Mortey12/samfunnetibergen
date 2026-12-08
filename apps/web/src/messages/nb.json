@@ -973,13 +973,6 @@
         "asking": "noen spør om skift",
         "full": "fullt",
         "none": "ingen skift"
-      },
-      "groups": {
-        "asking": "Spør om skiftet",
-        "want": "Vil",
-        "can": "Kan",
-        "none": "Ikke svart",
-        "cannot": "Kan ikke"
       }
     },
     "wish": {
