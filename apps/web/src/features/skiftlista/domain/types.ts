@@ -18,6 +18,15 @@ export const codeBodySchema = z.object({
 })
 export type CodeBody = z.infer<typeof codeBodySchema>
 
+/** Who is logged in, and which of Personal's links they get in the top bar. */
+export const meSchema = z.object({
+  name: z.string(),
+  admin: z.boolean(),
+  manages: z.boolean(),
+  pending_applications: z.number().int(),
+})
+export type Me = z.infer<typeof meSchema>
+
 export const warningSchema = codeBodySchema.extend({
   severity: z.enum(["problem", "warning"]),
 })

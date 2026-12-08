@@ -870,7 +870,13 @@
       "volunteers": "Volunteers",
       "groups": "Groups",
       "courses": "Courses",
-      "skiftlista": "Shift list"
+      "skiftlista": "Shift list",
+      "spotify": "Spotify",
+      "adminAccounts": "Admin accounts",
+      "agent": "Skonk",
+      "email": "Email",
+      "applications": "Applications",
+      "logOut": "Log out"
     },
     "notice": {
       "loginTitle": "Log in to plan shifts.",
