@@ -901,7 +901,7 @@
       "cancel": "Avbryt",
       "working": "Lagrer …",
       "clearChoice": "Fjern valg",
-      "exportCsv": "Last ned CSV",
+      "exportSheet": "Last ned Excel",
       "reportBug": "Meld feil"
     },
     "board": {
@@ -1023,13 +1023,12 @@
       "trainer": "Lærer opp",
       "skiftlederTrainer": "Skiftleder-trener"
     },
-    "csv": {
-      "date": "Dato",
-      "shift": "Skift",
-      "time": "Tid",
-      "place": "Plass",
-      "name": "Navn",
-      "note": "Merknad"
+    "sheet": {
+      "week": "Uke",
+      "absent": "fravær",
+      "trial": "prøveskift",
+      "training": "opplæring",
+      "cancelled": "avlyst"
     },
     "report": {
       "label": "Hva skjedde, og hva forventet du?",

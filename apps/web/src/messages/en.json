@@ -904,7 +904,7 @@
       "cancel": "Cancel",
       "working": "Saving …",
       "clearChoice": "Clear selection",
-      "exportCsv": "Download CSV",
+      "exportSheet": "Download Excel",
       "reportBug": "Report a problem"
     },
     "board": {
@@ -1026,13 +1026,12 @@
       "trainer": "Trains",
       "skiftlederTrainer": "Shift leader trainer"
     },
-    "csv": {
-      "date": "Date",
-      "shift": "Shift",
-      "time": "Time",
-      "place": "Place",
-      "name": "Name",
-      "note": "Note"
+    "sheet": {
+      "week": "Week",
+      "absent": "absent",
+      "trial": "trial shift",
+      "training": "training",
+      "cancelled": "cancelled"
     },
     "report": {
       "label": "What happened, and what did you expect?",

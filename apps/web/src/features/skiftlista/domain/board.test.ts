@@ -19,7 +19,6 @@ import {
   summarize,
   timeOnShift,
   trainingRoles,
-  weekCsv,
   weekStart,
 } from "./board"
 import type { BoardShift, BoardWeek, PoolMember } from "./types"
@@ -656,27 +655,5 @@ describe("chooseGroup", () => {
     const notOwn = groups.map(g => ({ ...g, own: false }))
     expect(chooseGroup(notOwn, null, 10).group_id).toBe(10)
     expect(chooseGroup(notOwn, null, null).group_id).toBe(9)
-  })
-})
-
-describe("weekCsv", () => {
-  it("has a line per placement and per free place", () => {
-    const csv = weekCsv(WEEK, {
-      header: ["Dato", "Skift", "Tid", "Plass", "Navn", "Merknad"],
-      kind: k => k,
-      free: "Ledig",
-      absent: "Fravær",
-    })
-    const lines = csv.split("\r\n")
-    expect(lines[0]).toBe("Dato;Skift;Tid;Plass;Navn;Merknad")
-    expect(lines).toContain(
-      "2026-12-14;Dagskift;11:30-11:30;skiftleder;Clara S.;",
-    )
-    expect(lines).toContain(
-      "2026-12-14;Kveldsskift;16:30-16:30;skjenker;Ledig;",
-    )
-    expect(lines).toContain(
-      "2026-12-15;Dagskift;11:30-11:30;skjenker;Eira H. (syk);Fravær",
-    )
   })
 })

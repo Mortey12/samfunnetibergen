@@ -58,7 +58,6 @@ import {
   summarize,
   timeOnShift,
   trainingRoles,
-  weekCsv,
 } from "../domain/board"
 import type {
   ActionResult,
@@ -69,6 +68,8 @@ import type {
   ShiftWarning,
   Suggestion,
 } from "../domain/types"
+import { weekSheet } from "../domain/weekSheet"
+import { xlsx } from "../domain/xlsx"
 import { DayLinkButton } from "./DayLinkButton"
 
 type Selected = { place: BoardPlace; shift: BoardShift }
@@ -142,21 +143,29 @@ export function Board({
     void rememberBar(week.group_id)
   }, [week.group_id])
 
-  function downloadCsv() {
-    const csv = weekCsv(week, {
-      header: (["date", "shift", "time", "place", "name", "note"] as const).map(
-        key => t(`csv.${key}`),
-      ),
-      kind: kind => t(`kinds.${kind}`),
-      free: t("board.free"),
-      absent: t("board.absent"),
+  function downloadSheet() {
+    const weekday = new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      timeZone: "UTC",
     })
-    // The byte order mark makes Excel read the Norwegian letters right.
-    const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" })
+    const sheet = weekSheet(week, pool, {
+      week: t("sheet.week"),
+      weekday: day => {
+        const name = weekday.format(new Date(`${day}T00:00:00Z`))
+        return name.charAt(0).toUpperCase() + name.slice(1)
+      },
+      absent: t("sheet.absent"),
+      trial: t("sheet.trial"),
+      training: t("sheet.training"),
+      cancelled: t("sheet.cancelled"),
+    })
+    const blob = new Blob([xlsx(sheet)], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    })
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `skiftlista-uke-${isoWeekNumber(week.week_start)}.csv`
+    link.download = `skiftlista-uke-${isoWeekNumber(week.week_start)}.xlsx`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -568,8 +577,8 @@ export function Board({
               {t("actions.copyPrevious")}
             </Button>
           )}
-          <Button onClick={downloadCsv} size="sm" variant="neutral">
-            {t("actions.exportCsv")}
+          <Button onClick={downloadSheet} size="sm" variant="neutral">
+            {t("actions.exportSheet")}
           </Button>
           <Button
             aria-expanded={reportOpen}
