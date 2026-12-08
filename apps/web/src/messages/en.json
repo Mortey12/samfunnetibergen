@@ -967,6 +967,30 @@
       "skjenker": "BT",
       "kokk": "CK"
     },
+    "phone": {
+      "insert": "Put in",
+      "free": "Open",
+      "replaces": "Open · replaces {name}",
+      "absent": "absent",
+      "asking": "{count, plural, one {# asks for the shift} other {# ask for the shift}}",
+      "noShifts": "No shifts this day.",
+      "pcOnly": "Publishing, suggestions, moving people and the Excel download are on a PC.",
+      "tapToInsert": "Tap a name to put them in.",
+      "close": "Close",
+      "mark": {
+        "missing": "missing people",
+        "asking": "someone asks",
+        "full": "full",
+        "none": "no shifts"
+      },
+      "groups": {
+        "asking": "Asks for the shift",
+        "want": "Want",
+        "can": "Can",
+        "none": "Not answered",
+        "cannot": "Can't"
+      }
+    },
     "wish": {
       "want": "Want",
       "can": "Can",

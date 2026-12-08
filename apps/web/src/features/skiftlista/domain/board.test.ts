@@ -5,7 +5,9 @@ import {
   buildGrid,
   chooseGroup,
   dayAnswer,
+  dayMark,
   filterPool,
+  firstPhoneDay,
   isoWeekNumber,
   mergeCourseWarnings,
   needsTrainingShift,
@@ -21,6 +23,7 @@ import {
   summarize,
   timeOnShift,
   trainingRoles,
+  weekDays,
   weekStart,
 } from "./board"
 import type { BoardShift, BoardWeek, PoolMember } from "./types"
@@ -258,6 +261,48 @@ describe("shiftStatus", () => {
     expect(shiftStatus({ ...WEEK.shifts[0], cancelled: true })).toEqual({
       state: "cancelled",
     })
+  })
+})
+
+describe("dayMark", () => {
+  it("is red when a shift that day misses someone, absent holders included", () => {
+    expect(dayMark(WEEK.shifts, "2026-12-14")).toBe("missing")
+    expect(dayMark(WEEK.shifts, "2026-12-15")).toBe("missing")
+  })
+
+  it("is full when every shift that day is full, and asking when someone asks", () => {
+    const full = [WEEK.shifts[1]]
+    expect(dayMark(full, "2026-12-14")).toBe("full")
+    expect(
+      dayMark([{ ...WEEK.shifts[1], requested_by: [5] }], "2026-12-14"),
+    ).toBe("asking")
+  })
+
+  it("has no mark for a day without shifts, or with only cancelled ones", () => {
+    expect(dayMark(WEEK.shifts, "2026-12-16")).toBe("none")
+    expect(
+      dayMark([{ ...WEEK.shifts[2], cancelled: true }], "2026-12-15"),
+    ).toBe("none")
+  })
+})
+
+describe("the phone's week strip", () => {
+  it("has the seven days of the week", () => {
+    expect(weekDays("2026-12-14")).toEqual([
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+    ])
+  })
+
+  it("opens on today in this week, else on the first day", () => {
+    const days = weekDays("2026-12-14")
+    expect(firstPhoneDay(days, "2026-12-17")).toBe("2026-12-17")
+    expect(firstPhoneDay(days, "2026-12-08")).toBe("2026-12-14")
   })
 })
 

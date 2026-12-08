@@ -43,7 +43,9 @@ import {
   addDays,
   buildGrid,
   dayAnswer,
+  dayMark,
   filterPool,
+  firstPhoneDay,
   isFree,
   isoWeekNumber,
   mergeCourseWarnings,
@@ -60,6 +62,7 @@ import {
   summarize,
   timeOnShift,
   trainingRoles,
+  weekDays,
 } from "../domain/board"
 import type {
   ActionResult,
@@ -137,6 +140,8 @@ export function Board({
   const [reportOpen, setReportOpen] = useState(false)
   // A day picked in the header: the pool is sorted by the answers for that day.
   const [day, setDay] = useState<string | null>(null)
+  // The day shown on a phone, one day at a time.
+  const [phoneDay, setPhoneDay] = useState<string | null>(null)
   const poolRef = useRef<HTMLElement>(null)
   const poolHeight = useFitToScreen(poolRef)
 
@@ -546,7 +551,7 @@ export function Board({
             </Tag>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="hidden flex-wrap gap-2 md:flex">
           {week.state === "draft" && (
             <Button
               disabled={pending}
@@ -738,7 +743,35 @@ export function Board({
         </p>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <PhoneDay
+        week={week}
+        day={phoneDay ?? firstPhoneDay(weekDays(week.week_start), today)}
+        pending={pending}
+        onDay={setPhoneDay}
+        onInsert={(free, onShift) => {
+          setChosen(null)
+          setSelected({ place: free, shift: onShift })
+        }}
+        onPerson={volunteerId => {
+          if (members.has(volunteerId)) setQualifying(volunteerId)
+        }}
+        onReport={() => setReportOpen(open => !open)}
+      />
+      {selected && (
+        <PhoneSheet
+          selected={selected}
+          pool={visiblePool}
+          asking={asking}
+          search={search}
+          error={failure && !confirm ? errorText : null}
+          pending={pending}
+          onSearch={setSearch}
+          onPick={place}
+          onClose={() => setSelected(null)}
+        />
+      )}
+
+      <div className="hidden gap-6 md:grid xl:grid-cols-[minmax(0,1fr)_20rem]">
         {week.shifts.length === 0 ? (
           <p className="text-foreground-muted">{t("board.noShifts")}</p>
         ) : (
@@ -1395,6 +1428,289 @@ function ShiftStrip({ shift }: { shift: BoardShift }) {
             ),
           })}
     </div>
+  )
+}
+
+const MARK_DOT = {
+  missing: "bg-destructive",
+  asking: "bg-secondary",
+  full: "bg-success",
+  none: "bg-transparent",
+}
+
+/**
+ * The board on a phone: a week strip with a mark per day, and that day's
+ * shifts as cards. Free places get «Sett inn»; the week's actions stay on a PC.
+ */
+function PhoneDay({
+  week,
+  day,
+  pending,
+  onDay,
+  onInsert,
+  onPerson,
+  onReport,
+}: {
+  week: BoardWeek
+  day: string
+  pending: boolean
+  onDay: (day: string) => void
+  onInsert: (place: BoardPlace, shift: BoardShift) => void
+  onPerson: (volunteerId: number) => void
+  onReport: () => void
+}) {
+  const t = useTranslations("Skiftlista")
+  const locale = useLocale()
+  const weekday = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    timeZone: "UTC",
+  })
+  const shifts = week.shifts.filter(s => osloDay(s.starts_at) === day)
+  return (
+    <div className="flex flex-col gap-3 md:hidden">
+      <div className="grid grid-cols-7 gap-1">
+        {weekDays(week.week_start).map(d => {
+          const mark = dayMark(week.shifts, d)
+          const name = weekday.format(new Date(`${d}T12:00:00Z`))
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={d === day}
+              aria-label={`${name} ${Number(d.slice(8))}: ${t(`phone.mark.${mark}`)}`}
+              onClick={() => onDay(d)}
+              className={cn(
+                "flex flex-col items-center rounded-base py-1 text-xs text-foreground-muted",
+                d === day && "bg-secondary text-secondary-foreground",
+              )}
+            >
+              {name}
+              <span className="font-heading text-base text-foreground">
+                {Number(d.slice(8))}
+              </span>
+              <span
+                aria-hidden
+                className={cn("mt-0.5 size-1.5 rounded-full", MARK_DOT[mark])}
+              />
+            </button>
+          )
+        })}
+      </div>
+      {shifts.length === 0 ? (
+        <p className="text-foreground-muted">{t("phone.noShifts")}</p>
+      ) : (
+        shifts.map(shift => (
+          <div
+            key={shift.shift_id}
+            className={cn(
+              card,
+              "flex flex-col gap-2 p-2",
+              { "opacity-60": shift.cancelled },
+              STATUS_BORDER[shiftStatus(shift).state],
+            )}
+          >
+            <ShiftStrip shift={shift} />
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-heading">{shift.title}</span>
+              <span className="text-sm text-foreground-muted">
+                {osloTime(shift.starts_at)}–{osloTime(shift.ends_at)}
+              </span>
+            </div>
+            {shift.cancelled && (
+              <Tag variant="outline">{t("board.cancelled")}</Tag>
+            )}
+            {!shift.cancelled && shift.requested_by.length > 0 && (
+              <p className="text-xs font-heading text-secondary-foreground">
+                {t("phone.asking", { count: shift.requested_by.length })}
+              </p>
+            )}
+            <ul className="flex flex-col">
+              {shift.places.map(free => {
+                const absent = absentOn(free)
+                return (
+                  <li
+                    key={free.place_id}
+                    className="flex items-start gap-2 border-t border-border py-1.5 text-sm first:border-t-0"
+                  >
+                    <span className="w-20 shrink-0 pt-0.5 text-xs uppercase tracking-widest text-foreground-muted">
+                      {t(`kinds.${free.place_kind}`)}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      {free.placements.map(p => (
+                        <button
+                          key={p.placement_id}
+                          type="button"
+                          disabled={pending}
+                          onClick={() => onPerson(p.volunteer_id)}
+                          className="flex w-fit items-baseline gap-1 text-left"
+                        >
+                          <span
+                            className={cn(
+                              p.absent && "text-foreground-muted line-through",
+                            )}
+                          >
+                            {p.name}
+                          </span>
+                          {p.absent && (
+                            <span className="text-xs text-destructive">
+                              {t("phone.absent")}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                      {isFree(free) && !shift.cancelled && (
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-heading text-destructive">
+                            {absent.length > 0
+                              ? t("phone.replaces", { name: absent.join(", ") })
+                              : t("phone.free")}
+                          </span>
+                          <Button
+                            disabled={pending}
+                            onClick={() => onInsert(free, shift)}
+                            size="sm"
+                            variant="neutral"
+                          >
+                            {t("phone.insert")}
+                          </Button>
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))
+      )}
+      <p className="text-center text-xs text-foreground-muted">
+        {t("phone.pcOnly")}
+      </p>
+      <Button
+        // Red border, so testers find it.
+        className="self-center border-destructive"
+        onClick={onReport}
+        size="sm"
+        variant="neutral"
+      >
+        {t("actions.reportBug")}
+      </Button>
+    </div>
+  )
+}
+
+/** On a phone: everyone for one free place, grouped by their answer; a tap puts them in. */
+function PhoneSheet({
+  selected,
+  pool,
+  asking,
+  search,
+  error,
+  pending,
+  onSearch,
+  onPick,
+  onClose,
+}: {
+  selected: Selected
+  pool: PoolMember[]
+  asking: Set<number>
+  search: string
+  error: string | null
+  pending: boolean
+  onSearch: (search: string) => void
+  onPick: (volunteerId: number) => void
+  onClose: () => void
+}) {
+  const t = useTranslations("Skiftlista")
+  const locale = useLocale()
+  const { shift, place } = selected
+  const when = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Oslo",
+  }).format(new Date(shift.starts_at))
+  const shiftId = String(shift.shift_id)
+  const answer = (m: PoolMember) =>
+    asking.has(m.volunteer_id) ? "asking" : (m.wishes[shiftId] ?? "none")
+  const groups = (["asking", "want", "can", "none", "cannot"] as const)
+    .map(key => [key, pool.filter(m => answer(m) === key)] as const)
+    .filter(([, members]) => members.length > 0)
+  return (
+    <dialog
+      open
+      aria-labelledby="phone-sheet-title"
+      className="fixed inset-0 z-50 m-0 flex h-dvh border-0 max-h-none w-full max-w-none flex-col gap-3 overflow-y-auto bg-background p-4 text-foreground md:hidden"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="phone-sheet-title" className="font-heading text-lg">
+          {t(`kinds.${place.place_kind}`)} · {when} ·{" "}
+          {osloTime(shift.starts_at)}–{osloTime(shift.ends_at)}
+        </h2>
+        <button
+          type="button"
+          aria-label={t("phone.close")}
+          onClick={onClose}
+          className="rounded-sm p-1 text-foreground-muted hover:text-foreground"
+        >
+          <X aria-hidden className="size-5" />
+        </button>
+      </div>
+      <Input
+        aria-label={t("pool.search")}
+        onChange={event => onSearch(event.target.value)}
+        placeholder={t("pool.search")}
+        value={search}
+      />
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {groups.length === 0 && (
+        <p className="text-foreground-muted">{t("pool.empty")}</p>
+      )}
+      {groups.map(([key, members]) => (
+        <section key={key} aria-labelledby={`phone-group-${key}`}>
+          <h3
+            id={`phone-group-${key}`}
+            className="mb-1 text-xs text-foreground-muted"
+          >
+            {t(`phone.groups.${key}`)}
+          </h3>
+          <ul>
+            {members.map(m => (
+              <li key={m.volunteer_id}>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => onPick(m.volunteer_id)}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 border-b border-border py-2 text-left",
+                    key === "cannot" && "text-foreground-muted",
+                  )}
+                >
+                  <span className="flex flex-wrap items-center gap-1">
+                    <span className="mr-0.5 font-heading">{m.name}</span>
+                    <QualificationMarks member={m} />
+                  </span>
+                  <span className="shrink-0 text-xs text-foreground-muted">
+                    {m.week_off
+                      ? t("pool.weekOff")
+                      : t("pool.shiftsThisWeek", {
+                          count: m.shifts_this_week,
+                        })}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="text-center text-xs text-foreground-muted">
+        {t("phone.tapToInsert")}
+      </p>
+    </dialog>
   )
 }
 

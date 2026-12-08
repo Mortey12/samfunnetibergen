@@ -964,6 +964,30 @@
       "skjenker": "SK",
       "kokk": "KO"
     },
+    "phone": {
+      "insert": "Sett inn",
+      "free": "Ledig",
+      "replaces": "Ledig · erstatter {name}",
+      "absent": "fravær",
+      "asking": "{count, plural, one {# spør om skiftet} other {# spør om skiftet}}",
+      "noShifts": "Ingen skift denne dagen.",
+      "pcOnly": "Publisere, lage forslag, flytte folk og laste ned Excel gjør du på PC.",
+      "tapToInsert": "Trykk på et navn for å sette det inn.",
+      "close": "Lukk",
+      "mark": {
+        "missing": "mangler folk",
+        "asking": "noen spør om skift",
+        "full": "fullt",
+        "none": "ingen skift"
+      },
+      "groups": {
+        "asking": "Spør om skiftet",
+        "want": "Vil",
+        "can": "Kan",
+        "none": "Ikke svart",
+        "cannot": "Kan ikke"
+      }
+    },
     "wish": {
       "want": "Vil",
       "can": "Kan",
