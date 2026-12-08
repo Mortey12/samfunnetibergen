@@ -88,6 +88,7 @@ const WEEK: BoardWeek = {
 
 function member(name: string, patch: Partial<PoolMember> = {}): PoolMember {
   return {
+    work_bars: null,
     volunteer_id: name.length,
     name,
     member_of: 7,
@@ -655,5 +656,17 @@ describe("chooseGroup", () => {
     const notOwn = groups.map(g => ({ ...g, own: false }))
     expect(chooseGroup(notOwn, null, 10).group_id).toBe(10)
     expect(chooseGroup(notOwn, null, null).group_id).toBe(9)
+  })
+})
+
+describe("summarize with people not expected to answer", () => {
+  it("leaves them out of who should answer", () => {
+    const pool = [
+      member("Ada"),
+      member("Bo", { answer_status: "not_answered" }),
+      member("Cai", { answer_status: "not_expected", work_bars: [] }),
+    ]
+    const summary = summarize(WEEK, pool)
+    expect([summary.answered, summary.poolSize]).toEqual([1, 2])
   })
 })

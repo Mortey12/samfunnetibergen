@@ -37,6 +37,7 @@ import {
   setTakesTrainees,
   setVolunteerWeek,
   setWeekState,
+  setWorkBars,
 } from "../actions/board"
 import {
   addDays,
@@ -65,6 +66,7 @@ import type {
   BoardShift,
   BoardWeek,
   PoolMember,
+  ShiftGroup,
   ShiftWarning,
   Suggestion,
 } from "../domain/types"
@@ -99,12 +101,15 @@ function daysUntil(day: string, today: string): number {
 
 export function Board({
   week,
+  groups,
   pool,
   suggestions,
   hints,
   today,
 }: {
   week: BoardWeek
+  // The bars the leader plans, for a board member's «Jobber i».
+  groups: ShiftGroup[]
   pool: PoolMember[]
   suggestions: Suggestion[] | null
   // The engine's suggestions for the week, for ranking the pool.
@@ -741,6 +746,18 @@ export function Board({
                   volunteerId: qualifyingMember.volunteer_id,
                   week: week.week_start,
                   ...patch,
+                }),
+              undefined,
+              true,
+            )
+          }
+          groups={groups}
+          onWorkBars={groupIds =>
+            run(
+              () =>
+                setWorkBars({
+                  volunteerId: qualifyingMember.volunteer_id,
+                  groupIds,
                 }),
               undefined,
               true,
@@ -1659,9 +1676,13 @@ function QualificationsDialog({
   onWeek,
   onChange,
   onTrains,
+  groups,
+  onWorkBars,
   onClose,
 }: {
   member: PoolMember
+  groups: ShiftGroup[]
+  onWorkBars: (groupIds: number[]) => void
   disabled: boolean
   // What went wrong with the last change, shown in the dialog.
   error: string | null
@@ -1678,6 +1699,8 @@ function QualificationsDialog({
   const [note, setNote] = useState(member.week_note ?? "")
   const noteId = useId()
   const trains = trainerKinds(member)
+  // Only for a board member.
+  const workBars = member.work_bars
 
   function kindRow(kind: (typeof QUALIFICATION_KINDS)[number]) {
     return (
@@ -1760,6 +1783,29 @@ function QualificationsDialog({
         )}
         {kindRow("skjenker")}
         <div className="border-t-2 border-border pt-3">{kindRow("kokk")}</div>
+        {workBars !== null && (
+          <div className="flex flex-col gap-2 border-t-2 border-border pt-3">
+            <h3 className="font-heading">{t("workBars.heading")}</h3>
+            <p className="text-sm text-foreground-muted">
+              {t("workBars.intro")}
+            </p>
+            {groups.map(group => (
+              <Switch
+                checked={workBars.includes(group.group_id)}
+                disabled={disabled}
+                key={group.group_id}
+                label={group.name}
+                onChange={on =>
+                  onWorkBars(
+                    on
+                      ? [...workBars, group.group_id]
+                      : workBars.filter(id => id !== group.group_id),
+                  )
+                }
+              />
+            ))}
+          </div>
+        )}
         <div className="flex flex-col gap-3 border-t-2 border-border pt-3">
           <h3 className="font-heading">{t("weekPanel.heading")}</h3>
           <Switch

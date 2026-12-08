@@ -148,6 +148,22 @@ export async function setTakesTrainees(input: {
   )
 }
 
+/** The bars a board member works in, where they are expected to answer. */
+export async function setWorkBars(input: {
+  volunteerId: number
+  groupIds: number[]
+}): Promise<ActionResult> {
+  if (!positive(input.volunteerId) || !input.groupIds.every(positive)) {
+    return invalid()
+  }
+  return result(
+    await callShifts(`/volunteers/${input.volunteerId}/work-bars`, null, {
+      method: "PUT",
+      body: { group_ids: input.groupIds },
+    }),
+  )
+}
+
 /** Moves someone to another place, or swaps them with the one person there. */
 export async function movePlacement(input: {
   placementId: number

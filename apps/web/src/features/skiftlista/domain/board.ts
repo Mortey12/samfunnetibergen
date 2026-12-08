@@ -235,7 +235,8 @@ export function summarize(week: BoardWeek, pool: PoolMember[]): BoardSummary {
       .flatMap(s => s.places)
       .filter(isFree).length,
     answered: pool.filter(m => m.answer_status === "done").length,
-    poolSize: pool.length,
+    // Only those expected to answer here.
+    poolSize: pool.filter(m => m.answer_status !== "not_expected").length,
     // Only the bar's own: people on trial elsewhere get their shift there.
     trialWithoutShift: pool.filter(
       m => m.member_of === week.group_id && m.trial && !m.trial.has_trial_shift,

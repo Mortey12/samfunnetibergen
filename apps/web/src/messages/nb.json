@@ -1086,6 +1086,10 @@
       "openFor": "Endre {name}",
       "heading": "Kvalifikasjoner"
     },
+    "workBars": {
+      "heading": "Jobber i",
+      "intro": "For styremedlemmer: i barene de jobber i, forventes de å svare på ønsker. Gir ikke verv eller pingvinpoeng."
+    },
     "weekPanel": {
       "heading": "Denne uka",
       "off": "Fri denne uka (avtalt)",

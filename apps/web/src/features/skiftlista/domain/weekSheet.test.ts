@@ -63,6 +63,7 @@ function member(
   extra: Partial<PoolMember> = {},
 ): PoolMember {
   return {
+    work_bars: null,
     volunteer_id: id,
     name: `Person ${id}`,
     member_of: 7,
