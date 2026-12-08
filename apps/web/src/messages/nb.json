@@ -861,6 +861,14 @@
   },
   "Skiftlista": {
     "metaTitle": "Skiftlista",
+    "topBar": {
+      "label": "Kvarteret Personal",
+      "overview": "Oversikt",
+      "volunteers": "Frivillige",
+      "groups": "Grupper",
+      "courses": "Kurs",
+      "skiftlista": "Skiftlista"
+    },
     "notice": {
       "loginTitle": "Logg inn for å planlegge skift.",
       "loginBody": "Skiftlista er for admin og gruppeadmin. Logg inn med app-brukeren din i Kvarteret Personal, så sendes du tilbake hit.",

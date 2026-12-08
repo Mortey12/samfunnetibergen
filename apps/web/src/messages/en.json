@@ -864,6 +864,14 @@
   },
   "Skiftlista": {
     "metaTitle": "Shift list",
+    "topBar": {
+      "label": "Kvarteret Personal",
+      "overview": "Overview",
+      "volunteers": "Volunteers",
+      "groups": "Groups",
+      "courses": "Courses",
+      "skiftlista": "Shift list"
+    },
     "notice": {
       "loginTitle": "Log in to plan shifts.",
       "loginBody": "The shift list is for admins and group admins. Log in with your app account in Kvarteret Personal and you will be sent back here.",

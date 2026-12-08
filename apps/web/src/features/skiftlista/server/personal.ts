@@ -43,8 +43,13 @@ export function shiftsUrl(path: string): string {
   return `${personalAppBaseUrl()}/api/v1/shifts${path}`
 }
 
+/** A page in Personal, such as `/` for Oversikt. */
+export function personalPageUrl(path: string): string {
+  return `${personalAppBaseUrl()}${path}`
+}
+
 export function personalLoginUrl(next = "/skiftlista"): string {
-  return `${personalAppBaseUrl()}/login?next=${encodeURIComponent(next)}`
+  return personalPageUrl(`/login?next=${encodeURIComponent(next)}`)
 }
 
 function versionFrom(response: Response): number | null {
