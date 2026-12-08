@@ -182,6 +182,14 @@ export function Board({
         .map(s => s.shift_id)
     : []
   const filteredPool = filterPool(pool, filters, search)
+  // Who asks for the chosen shift, or for a shift on the chosen day.
+  const asking = new Set(
+    selected
+      ? selected.shift.requested_by
+      : week.shifts
+          .filter(s => dayShiftIds.includes(s.shift_id))
+          .flatMap(s => s.requested_by),
+  )
   const weekShiftIds = week.shifts
     .filter(s => !s.cancelled)
     .map(s => s.shift_id)
@@ -378,7 +386,7 @@ export function Board({
         >
           <span className="flex flex-col">
             <span className="font-heading">{member.name}</span>
-            {selected?.shift.requested_by.includes(member.volunteer_id) && (
+            {asking.has(member.volunteer_id) && (
               <Tag
                 className="w-fit text-xs normal-case tracking-normal"
                 variant="outline"
@@ -794,7 +802,7 @@ export function Board({
                               >
                                 {/* The kind and the remove button on one line, so the name and
                                     the labels below get the whole width. */}
-                                <div className="flex items-center justify-between gap-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
                                   <span className="text-xs uppercase tracking-widest text-foreground-muted">
                                     {t(`kinds.${place.place_kind}`)}
                                   </span>
@@ -937,7 +945,7 @@ export function Board({
                                     p.placement_id,
                                   ) && (
                                     <Tag
-                                      className="max-w-full text-xs whitespace-nowrap normal-case tracking-normal"
+                                      className="max-w-full text-left text-xs whitespace-normal normal-case tracking-normal"
                                       variant="outline"
                                     >
                                       {t(
@@ -965,7 +973,7 @@ export function Board({
                                     <Tag
                                       key={`${w.code}-${JSON.stringify(w.data)}`}
                                       className={cn(
-                                        "max-w-full text-xs whitespace-nowrap normal-case tracking-normal",
+                                        "max-w-full text-left text-xs whitespace-normal normal-case tracking-normal",
                                         w.severity !== "problem" && warningTag,
                                       )}
                                       variant={
@@ -1080,7 +1088,7 @@ export function Board({
                         <Tag
                           key={`${w.code}-${JSON.stringify(w.data)}`}
                           className={cn(
-                            "max-w-full text-xs whitespace-nowrap normal-case tracking-normal",
+                            "max-w-full text-left text-xs whitespace-normal normal-case tracking-normal",
                             w.severity !== "problem" && warningTag,
                           )}
                           variant={
@@ -1096,14 +1104,29 @@ export function Board({
                       {week.state === "published" &&
                         !shift.cancelled &&
                         shift.requested_by.length > 0 && (
-                          <Tag
-                            className="w-fit text-xs normal-case tracking-normal"
-                            variant="outline"
+                          <button
+                            type="button"
+                            disabled={pending}
+                            aria-label={t("board.showRequests")}
+                            onClick={() => {
+                              setChosen(null)
+                              setSelected({
+                                place:
+                                  shift.places.find(isFree) ?? shift.places[0],
+                                shift,
+                              })
+                            }}
+                            className="focus-brutal w-fit rounded-base"
                           >
-                            {t("board.requests", {
-                              count: shift.requested_by.length,
-                            })}
-                          </Tag>
+                            <Tag
+                              className="w-fit text-xs normal-case tracking-normal underline underline-offset-2"
+                              variant="outline"
+                            >
+                              {t("board.requests", {
+                                count: shift.requested_by.length,
+                              })}
+                            </Tag>
+                          </button>
                         )}
                       {chosenMember && (
                         <span className="text-xs font-heading">

@@ -927,7 +927,8 @@
         "onlySkiftleder": "Approved shift leaders only"
       },
       "missingCourse": "Missing {name}",
-      "requests": "{count, plural, one {# asks for the shift} other {# ask for the shift}}"
+      "requests": "{count, plural, one {# asks for the shift} other {# ask for the shift}}",
+      "showRequests": "Show who asks for the shift"
     },
     "kinds": {
       "skiftleder": "Shift leader",
