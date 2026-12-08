@@ -95,6 +95,7 @@ const WEEK: BoardWeek = {
 
 function member(name: string, patch: Partial<PoolMember> = {}): PoolMember {
   return {
+    work_bars: null,
     volunteer_id: name.length,
     name,
     member_of: 7,
@@ -762,5 +763,17 @@ describe("localizeTitles", () => {
 
   it("keeps the titles on a Norwegian page", () => {
     expect(localizeTitles(week, "nb")).toBe(week)
+  })
+})
+
+describe("summarize with people not expected to answer", () => {
+  it("leaves them out of who should answer", () => {
+    const pool = [
+      member("Ada"),
+      member("Bo", { answer_status: "not_answered" }),
+      member("Cai", { answer_status: "not_expected", work_bars: [] }),
+    ]
+    const summary = summarize(WEEK, pool)
+    expect([summary.answered, summary.poolSize]).toEqual([1, 2])
   })
 })

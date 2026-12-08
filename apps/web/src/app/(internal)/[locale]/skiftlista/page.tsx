@@ -73,6 +73,7 @@ export default async function SkiftlistaPage({
         week={week}
       />
       <Board
+        groups={load.groups}
         pool={load.pool}
         hints={load.hints}
         suggestions={load.suggestions}

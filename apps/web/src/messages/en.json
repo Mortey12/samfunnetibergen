@@ -1122,6 +1122,10 @@
       "openFor": "Edit {name}",
       "heading": "Qualifications"
     },
+    "workBars": {
+      "heading": "Works in",
+      "intro": "For board members: in the bars they work in, they are expected to answer wishes. Gives no verv or penguin points."
+    },
     "weekPanel": {
       "heading": "This week",
       "off": "Week off (agreed)",

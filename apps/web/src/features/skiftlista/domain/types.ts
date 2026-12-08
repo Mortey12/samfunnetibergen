@@ -102,7 +102,11 @@ export const poolMemberSchema = z.object({
   qualifications: z.record(z.string(), z.enum(["in_training", "approved"])),
   shifts_this_week: z.number(),
   shifts_this_month: z.number(),
-  answer_status: z.enum(["not_answered", "started", "done"]),
+  // not_expected: no answer, and none expected here (another bar's member, or
+  // a board member who does not work in this bar).
+  answer_status: z.enum(["not_answered", "started", "done", "not_expected"]),
+  // For a board member: the bars they work in. Null for everyone else.
+  work_bars: z.array(z.number()).nullable().default(null),
   wishes: z.record(z.string(), wishAnswerSchema),
   week_off: z.boolean(),
   week_note: z.string().nullable(),
