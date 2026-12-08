@@ -9,6 +9,7 @@ import {
   filterPool,
   firstPhoneDay,
   isoWeekNumber,
+  localizeTitles,
   mergeCourseWarnings,
   needsTrainingShift,
   osloInstant,
@@ -39,6 +40,7 @@ function shift(
     shift_id: id,
     group_id: 7,
     title,
+    title_en: null,
     venue: "Stjernesalen",
     starts_at: startsAt,
     ends_at: startsAt,
@@ -740,5 +742,25 @@ describe("chooseGroup", () => {
     const notOwn = groups.map(g => ({ ...g, own: false }))
     expect(chooseGroup(notOwn, null, 10).group_id).toBe(10)
     expect(chooseGroup(notOwn, null, null).group_id).toBe(9)
+  })
+})
+
+describe("localizeTitles", () => {
+  const week = {
+    shifts: [
+      { shift_id: 1, title: "Kveldsskift", title_en: "Evening shift" },
+      { shift_id: 2, title: "Pub", title_en: null },
+    ],
+  } as unknown as BoardWeek
+
+  it("uses the English title on an English page, else the title", () => {
+    expect(localizeTitles(week, "en").shifts.map(s => s.title)).toEqual([
+      "Evening shift",
+      "Pub",
+    ])
+  })
+
+  it("keeps the titles on a Norwegian page", () => {
+    expect(localizeTitles(week, "nb")).toBe(week)
   })
 })

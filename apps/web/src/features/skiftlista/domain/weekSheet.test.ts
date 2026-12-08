@@ -30,6 +30,7 @@ function shift(
     shift_id: id,
     group_id: 7,
     title,
+    title_en: null,
     venue: "Stjernesalen",
     starts_at: utc(from),
     ends_at: utc(to),
