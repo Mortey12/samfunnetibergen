@@ -909,6 +909,9 @@
     },
     "board": {
       "free": "Open",
+      "legendMove": "Move or swap",
+      "legendTimes": "Change the person's times",
+      "legendRemove": "Remove from the place",
       "absent": "Absent",
       "choose": "Choose from the list",
       "suggested": "Suggestion",

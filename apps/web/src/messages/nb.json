@@ -906,6 +906,9 @@
     },
     "board": {
       "free": "Ledig",
+      "legendMove": "Flytt eller bytt",
+      "legendTimes": "Endre tider for personen",
+      "legendRemove": "Fjern fra plassen",
       "absent": "Fravær",
       "choose": "Velg fra listen",
       "suggested": "Forslag",

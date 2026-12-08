@@ -731,6 +731,21 @@ export function Board({
           <p className="text-foreground-muted">{t("board.noShifts")}</p>
         ) : (
           <div className="overflow-x-auto">
+            {/* What the small buttons on a placed person do. */}
+            <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-foreground-muted">
+              <span className="inline-flex items-center gap-1">
+                <ArrowLeftRight aria-hidden="true" className="size-4" />
+                {t("board.legendMove")}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Clock aria-hidden="true" className="size-4" />
+                {t("board.legendTimes")}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <X aria-hidden="true" className="size-4" />
+                {t("board.legendRemove")}
+              </span>
+            </p>
             <div
               className="grid min-w-[40rem] gap-x-2 gap-y-2"
               style={{
