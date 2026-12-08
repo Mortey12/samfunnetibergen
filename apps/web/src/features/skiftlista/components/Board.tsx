@@ -582,6 +582,8 @@ export function Board({
           </Button>
           <Button
             aria-expanded={reportOpen}
+            // Red border, so testers find it.
+            className="border-destructive"
             onClick={() => setReportOpen(open => !open)}
             size="sm"
             variant="neutral"
@@ -1436,7 +1438,7 @@ function TrainsToggles({
 }
 
 /**
- * "Meld feil": sent through the website's /api/feedback, which forwards it to
+ * "Meld feil eller forslag": sent through the website's /api/feedback, which forwards it to
  * Kvarteret Personal, which makes a Linear issue, as the site's other
  * feedback does.
  */
@@ -1684,6 +1686,7 @@ function PlacementTimes({
 
 function ReportProblem({ page, onDone }: { page: string; onDone: () => void }) {
   const t = useTranslations("Skiftlista.report")
+  const [kind, setKind] = useState<"bug" | "feature">("bug")
   const [message, setMessage] = useState("")
   const [state, setState] = useState<
     "idle" | "sending" | "sent" | "failed" | "empty"
@@ -1701,7 +1704,7 @@ function ReportProblem({ page, onDone }: { page: string; onDone: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message,
-          type: "bug",
+          type: kind,
           page: `skiftlista ${page}`,
         }),
       })
@@ -1713,9 +1716,24 @@ function ReportProblem({ page, onDone }: { page: string; onDone: () => void }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-base border-2 border-border bg-card p-4">
+    <div className="flex flex-col gap-3 rounded-base border-2 border-destructive bg-card p-4">
+      <p className="font-heading" id="skiftlista-report-kind">
+        {t("kindLabel")}
+      </p>
+      <SegmentedControl<"bug" | "feature">
+        aria-labelledby="skiftlista-report-kind"
+        onValueChange={value => {
+          setKind(value)
+          if (state === "sent") setState("idle")
+        }}
+        options={[
+          { value: "bug", label: t("kindBug") },
+          { value: "feature", label: t("kindIdea") },
+        ]}
+        value={kind}
+      />
       <label className="font-heading" htmlFor="skiftlista-report">
-        {t("label")}
+        {kind === "bug" ? t("label") : t("ideaLabel")}
       </label>
       <Textarea
         id="skiftlista-report"
@@ -1724,7 +1742,7 @@ function ReportProblem({ page, onDone }: { page: string; onDone: () => void }) {
           setMessage(event.target.value)
           if (state === "empty") setState("idle")
         }}
-        placeholder={t("placeholder")}
+        placeholder={kind === "bug" ? t("placeholder") : t("ideaPlaceholder")}
         rows={4}
         value={message}
       />
