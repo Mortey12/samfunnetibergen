@@ -910,7 +910,7 @@
       "working": "Lagrer …",
       "clearChoice": "Fjern valg",
       "exportSheet": "Last ned Excel",
-      "reportBug": "Meld feil"
+      "reportBug": "Meld feil eller forslag"
     },
     "board": {
       "free": "Ledig",
@@ -953,6 +953,11 @@
       "skjenker": "Skjenker",
       "kokk": "Kokk"
     },
+    "kindsShort": {
+      "skiftleder": "SL",
+      "skjenker": "SK",
+      "kokk": "KO"
+    },
     "wish": {
       "want": "Vil",
       "can": "Kan",
@@ -979,6 +984,7 @@
       "empty": "Ingen passer filtrene.",
       "trainsNew": "Lærer opp nye",
       "trainsSkiftleder": "Lærer opp skiftledere",
+      "trainsNewShort": "nye",
       "needsShift": "Trenger skift",
       "others": "Alle andre",
       "noTrainerHere": "Ingen trener på dette skiftet",
@@ -1054,8 +1060,13 @@
       "send": "Send",
       "sent": "Takk! Meldingen er sendt.",
       "failed": "Fikk ikke sendt meldingen. Prøv igjen.",
-      "empty": "Skriv hva som skjedde først.",
-      "close": "Lukk"
+      "empty": "Skriv noe først.",
+      "close": "Lukk",
+      "kindLabel": "Hva gjelder det?",
+      "kindBug": "Feil",
+      "kindIdea": "Forslag",
+      "ideaLabel": "Hva kunne vært bedre?",
+      "ideaPlaceholder": "Si gjerne hva du ville gjort, og hvorfor."
     },
     "confirm": {
       "title": "Sette inn likevel?",

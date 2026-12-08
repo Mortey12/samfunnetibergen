@@ -913,7 +913,7 @@
       "working": "Saving …",
       "clearChoice": "Clear selection",
       "exportSheet": "Download Excel",
-      "reportBug": "Report a problem"
+      "reportBug": "Report a problem or idea"
     },
     "board": {
       "free": "Open",
@@ -956,6 +956,11 @@
       "skjenker": "Bartender",
       "kokk": "Cook"
     },
+    "kindsShort": {
+      "skiftleder": "SL",
+      "skjenker": "BT",
+      "kokk": "CK"
+    },
     "wish": {
       "want": "Want",
       "can": "Can",
@@ -982,6 +987,7 @@
       "empty": "Nobody matches the filters.",
       "trainsNew": "Trains new members",
       "trainsSkiftleder": "Trains shift leaders",
+      "trainsNewShort": "new",
       "needsShift": "Need a shift",
       "others": "Everyone else",
       "noTrainerHere": "No trainer on this shift",
@@ -1057,8 +1063,13 @@
       "send": "Send",
       "sent": "Thanks! Your message was sent.",
       "failed": "We couldn't send it. Try again.",
-      "empty": "Write what happened first.",
-      "close": "Close"
+      "empty": "Write something first.",
+      "close": "Close",
+      "kindLabel": "What is it about?",
+      "kindBug": "Problem",
+      "kindIdea": "Idea",
+      "ideaLabel": "What could be better?",
+      "ideaPlaceholder": "Say what you would do, and why."
     },
     "confirm": {
       "title": "Place them anyway?",
