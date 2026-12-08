@@ -1,6 +1,7 @@
 import Image from "next/image"
 import { getTranslations } from "next-intl/server"
 
+import { LanguageSwitcher } from "@/components/navbar/LanguageSwitcher"
 import { skiftlistaDemo } from "@/lib/skiftlista-demo"
 import { cn } from "@/lib/utils"
 import { logOut } from "../actions/session"
@@ -82,6 +83,8 @@ export async function InternalHeader() {
           </nav>
           {me ? (
             <div className="flex flex-wrap items-center justify-start gap-3 xl:justify-end">
+              {/* The website's own switch: the rest of Personal is in Norwegian only. */}
+              <LanguageSwitcher />
               <a className={link} href={personalPageUrl("/my-account")}>
                 {me.name}
               </a>
@@ -111,7 +114,9 @@ export async function InternalHeader() {
               </form>
             </div>
           ) : (
-            <div aria-hidden="true" className="hidden xl:block" />
+            <div className="flex justify-start xl:justify-end">
+              <LanguageSwitcher />
+            </div>
           )}
         </div>
       </div>
