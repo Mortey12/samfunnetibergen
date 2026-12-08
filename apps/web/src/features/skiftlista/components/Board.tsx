@@ -760,8 +760,10 @@ export function Board({
       {selected && (
         <PhoneSheet
           selected={selected}
-          pool={visiblePool}
+          needsShift={needsShift}
+          others={others}
           asking={asking}
+          suggested={suggestedHere}
           search={search}
           error={failure && !confirm ? errorText : null}
           pending={pending}
@@ -1599,11 +1601,17 @@ function PhoneDay({
   )
 }
 
-/** On a phone: everyone for one free place, grouped by their answer; a tap puts them in. */
+/**
+ * On a phone: everyone for one free place, in the same order and sections as
+ * the pool on a PC (who asked, then the engine's choice, then by answer); a
+ * tap puts them in.
+ */
 function PhoneSheet({
   selected,
-  pool,
+  needsShift,
+  others,
   asking,
+  suggested,
   search,
   error,
   pending,
@@ -1612,8 +1620,10 @@ function PhoneSheet({
   onClose,
 }: {
   selected: Selected
-  pool: PoolMember[]
+  needsShift: PoolMember[]
+  others: PoolMember[]
   asking: Set<number>
+  suggested: number | null
   search: string
   error: string | null
   pending: boolean
@@ -1630,17 +1640,73 @@ function PhoneSheet({
     month: "short",
     timeZone: "Europe/Oslo",
   }).format(new Date(shift.starts_at))
-  const shiftId = String(shift.shift_id)
-  const answer = (m: PoolMember) =>
-    asking.has(m.volunteer_id) ? "asking" : (m.wishes[shiftId] ?? "none")
-  const groups = (["asking", "want", "can", "none", "cannot"] as const)
-    .map(key => [key, pool.filter(m => answer(m) === key)] as const)
-    .filter(([, members]) => members.length > 0)
+  const sections = [
+    ["needsShift", needsShift],
+    ["others", others],
+  ] as const
+
+  function row(m: PoolMember) {
+    const answer = m.wishes[String(shift.shift_id)]
+    return (
+      <li key={m.volunteer_id}>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => onPick(m.volunteer_id)}
+          className={cn(
+            "flex w-full items-start justify-between gap-2 border-b border-border py-2 text-left",
+            (answer === "cannot" || m.week_off) && "text-foreground-muted",
+          )}
+        >
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 font-heading">{m.name}</span>
+              <QualificationMarks member={m} />
+            </span>
+            <span className="flex flex-wrap items-center gap-1 text-xs text-foreground-muted">
+              {asking.has(m.volunteer_id) && (
+                <Tag
+                  className="text-xs normal-case tracking-normal"
+                  variant="outline"
+                >
+                  {t("pool.requested")}
+                </Tag>
+              )}
+              {suggested === m.volunteer_id && (
+                <Tag
+                  className="text-xs normal-case tracking-normal"
+                  variant="outline"
+                >
+                  {t("pool.suggestedHere")}
+                </Tag>
+              )}
+              {m.week_off
+                ? t("pool.weekOff")
+                : t("pool.shiftsThisWeek", { count: m.shifts_this_week })}
+            </span>
+          </span>
+          <Tag
+            className="shrink-0 whitespace-nowrap normal-case tracking-normal"
+            variant={
+              answer === "cannot"
+                ? "destructive"
+                : answer === "want"
+                  ? "success"
+                  : "outline"
+            }
+          >
+            {t(`wish.${answer ?? "none"}`)}
+          </Tag>
+        </button>
+      </li>
+    )
+  }
+
   return (
     <dialog
       open
       aria-labelledby="phone-sheet-title"
-      className="fixed inset-0 z-50 m-0 flex h-dvh border-0 max-h-none w-full max-w-none flex-col gap-3 overflow-y-auto bg-background p-4 text-foreground md:hidden"
+      className="fixed inset-0 z-50 m-0 flex h-dvh max-h-none w-full max-w-none flex-col gap-3 overflow-y-auto border-0 bg-background p-4 text-foreground md:hidden"
     >
       <div className="flex items-start justify-between gap-3">
         <h2 id="phone-sheet-title" className="font-heading text-lg">
@@ -1667,46 +1733,26 @@ function PhoneSheet({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      {groups.length === 0 && (
+      {needsShift.length + others.length === 0 && (
         <p className="text-foreground-muted">{t("pool.empty")}</p>
       )}
-      {groups.map(([key, members]) => (
-        <section key={key} aria-labelledby={`phone-group-${key}`}>
-          <h3
-            id={`phone-group-${key}`}
-            className="mb-1 text-xs text-foreground-muted"
-          >
-            {t(`phone.groups.${key}`)}
-          </h3>
-          <ul>
-            {members.map(m => (
-              <li key={m.volunteer_id}>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => onPick(m.volunteer_id)}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-2 border-b border-border py-2 text-left",
-                    key === "cannot" && "text-foreground-muted",
-                  )}
+      {sections.map(
+        ([key, members]) =>
+          members.length > 0 && (
+            <section key={key} aria-labelledby={`phone-${key}`}>
+              {/* As on a PC: the headings only when someone needs a shift. */}
+              {needsShift.length > 0 && (
+                <h3
+                  id={`phone-${key}`}
+                  className="mb-1 font-heading text-sm text-foreground-muted"
                 >
-                  <span className="flex flex-wrap items-center gap-1">
-                    <span className="mr-0.5 font-heading">{m.name}</span>
-                    <QualificationMarks member={m} />
-                  </span>
-                  <span className="shrink-0 text-xs text-foreground-muted">
-                    {m.week_off
-                      ? t("pool.weekOff")
-                      : t("pool.shiftsThisWeek", {
-                          count: m.shifts_this_week,
-                        })}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+                  {t(`pool.${key}`)}
+                </h3>
+              )}
+              <ul>{members.map(row)}</ul>
+            </section>
+          ),
+      )}
       <p className="text-center text-xs text-foreground-muted">
         {t("phone.tapToInsert")}
       </p>

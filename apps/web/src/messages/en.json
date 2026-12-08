@@ -982,13 +982,6 @@
         "asking": "someone asks",
         "full": "full",
         "none": "no shifts"
-      },
-      "groups": {
-        "asking": "Asks for the shift",
-        "want": "Want",
-        "can": "Can",
-        "none": "Not answered",
-        "cannot": "Can't"
       }
     },
     "wish": {
