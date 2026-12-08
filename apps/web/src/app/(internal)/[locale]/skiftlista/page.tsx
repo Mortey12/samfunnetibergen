@@ -5,7 +5,11 @@ import { getTranslations } from "next-intl/server"
 import { Board } from "@/features/skiftlista/components/Board"
 import { SkiftlistaNotice } from "@/features/skiftlista/components/SkiftlistaNotice"
 import { WeekHeader } from "@/features/skiftlista/components/WeekHeader"
-import { parseWeek, summarize } from "@/features/skiftlista/domain/board"
+import {
+  localizeTitles,
+  parseWeek,
+  summarize,
+} from "@/features/skiftlista/domain/board"
 import { loadBoard } from "@/features/skiftlista/server/board"
 import { activateRequestLocale, resolvePageLocale } from "@/lib/app-locale"
 import { getOsloDateString } from "@/lib/sanity/fetch/shared"
@@ -56,7 +60,9 @@ export default async function SkiftlistaPage({
 
   if (load.status !== "ready") return <SkiftlistaNotice kind={load.status} />
 
-  const summary = summarize(load.week, load.pool)
+  // Shift titles in English on the English page, where the bar has given them.
+  const week = localizeTitles(load.week, locale)
+  const summary = summarize(week, load.pool)
   return (
     <div className="flex w-full flex-col gap-10 pb-12">
       <WeekHeader
@@ -64,14 +70,14 @@ export default async function SkiftlistaPage({
         group={load.group}
         groups={load.groups}
         poolSize={summary.poolSize}
-        week={load.week}
+        week={week}
       />
       <Board
         pool={load.pool}
         hints={load.hints}
         suggestions={load.suggestions}
         today={today}
-        week={load.week}
+        week={week}
       />
     </div>
   )

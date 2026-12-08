@@ -57,6 +57,8 @@ const shiftSchema = z.object({
   shift_id: z.number(),
   group_id: z.number(),
   title: z.string(),
+  // The title in English. Null: use the title.
+  title_en: z.string().nullable().default(null),
   venue: z.string(),
   starts_at: z.string(),
   ends_at: z.string(),

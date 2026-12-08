@@ -598,3 +598,15 @@ export function chooseGroup<T extends { group_id: number; own: boolean }>(
     groups[0]
   )
 }
+
+/** The week with each shift's English title on an English page, where it has one. */
+export function localizeTitles(week: BoardWeek, locale: string): BoardWeek {
+  if (locale !== "en") return week
+  return {
+    ...week,
+    shifts: week.shifts.map(shift => ({
+      ...shift,
+      title: shift.title_en ?? shift.title,
+    })),
+  }
+}
