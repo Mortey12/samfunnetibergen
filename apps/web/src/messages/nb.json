@@ -943,6 +943,11 @@
       "skjenker": "Skjenker",
       "kokk": "Kokk"
     },
+    "kindsShort": {
+      "skiftleder": "SL",
+      "skjenker": "SK",
+      "kokk": "KO"
+    },
     "wish": {
       "want": "Vil",
       "can": "Kan",
@@ -969,6 +974,7 @@
       "empty": "Ingen passer filtrene.",
       "trainsNew": "Lærer opp nye",
       "trainsSkiftleder": "Lærer opp skiftledere",
+      "trainsNewShort": "nye",
       "needsShift": "Trenger skift",
       "others": "Alle andre",
       "noTrainerHere": "Ingen trener på dette skiftet",
