@@ -867,7 +867,13 @@
       "volunteers": "Frivillige",
       "groups": "Grupper",
       "courses": "Kurs",
-      "skiftlista": "Skiftlista"
+      "skiftlista": "Skiftlista",
+      "spotify": "Spotify",
+      "adminAccounts": "Admin-kontoer",
+      "agent": "Skonk",
+      "email": "E-post",
+      "applications": "Søknader",
+      "logOut": "Logg ut"
     },
     "notice": {
       "loginTitle": "Logg inn for å planlegge skift.",
