@@ -514,20 +514,22 @@ export function Board({
               </span>
             )}
           </span>
-          {(selected || day) && (
-            <Tag
-              className="shrink-0 whitespace-nowrap normal-case tracking-normal"
-              variant={
-                answer === "cannot"
-                  ? "destructive"
-                  : answer === "want"
-                    ? "success"
-                    : "outline"
-              }
-            >
-              {t(`wish.${answer ?? "none"}`)}
-            </Tag>
-          )}
+          {(selected || day) &&
+            // No «Ikke svart» for someone not expected to answer here.
+            (answer || member.answer_status !== "not_expected") && (
+              <Tag
+                className="shrink-0 whitespace-nowrap normal-case tracking-normal"
+                variant={
+                  answer === "cannot"
+                    ? "destructive"
+                    : answer === "want"
+                      ? "success"
+                      : "outline"
+                }
+              >
+                {t(`wish.${answer ?? "none"}`)}
+              </Tag>
+            )}
         </button>
         <button
           type="button"
