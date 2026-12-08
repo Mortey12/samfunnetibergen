@@ -936,7 +936,17 @@
       },
       "missingCourse": "Mangler {name}",
       "requests": "{count, plural, one {# spør om skiftet} other {# spør om skiftet}}",
-      "showRequests": "Vis hvem som spør om skiftet"
+      "showRequests": "Vis hvem som spør om skiftet",
+      "status": {
+        "full": "Fullt",
+        "missing": "Mangler {list}",
+        "kinds": {
+          "skiftleder": "{count, plural, one {skiftleder} other {# skiftledere}}",
+          "skjenker": "{count, plural, one {# skjenker} other {# skjenkere}}",
+          "kokk": "{count, plural, one {# kokk} other {# kokker}}"
+        }
+      },
+      "replacementFor": "Erstatter for {name}"
     },
     "kinds": {
       "skiftleder": "Skiftleder",

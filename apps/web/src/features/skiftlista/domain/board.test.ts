@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  absentOn,
   buildGrid,
   chooseGroup,
   dayAnswer,
@@ -16,6 +17,7 @@ import {
   placeSlots,
   rankByDay,
   rankPool,
+  shiftStatus,
   summarize,
   timeOnShift,
   trainingRoles,
@@ -225,6 +227,44 @@ describe("summarize", () => {
     expect(summary.free).toBe(2)
     expect(summary.answered).toBe(2)
     expect(summary.trialWithoutShift.map(m => m.name)).toEqual(["Nora"])
+  })
+})
+
+describe("shiftStatus", () => {
+  it("is full when every place has someone present", () => {
+    expect(shiftStatus(WEEK.shifts[1])).toEqual({ state: "full" })
+  })
+
+  it("counts the missing places by kind, absent holders included", () => {
+    expect(shiftStatus(WEEK.shifts[0])).toEqual({
+      state: "missing",
+      missing: [["skjenker", 1]],
+    })
+    expect(shiftStatus(WEEK.shifts[2])).toEqual({
+      state: "missing",
+      missing: [["skjenker", 1]],
+    })
+    const empty = shift(4, "Pub", "2026-12-16T18:00:00Z", [[], [], []])
+    expect(shiftStatus(empty)).toEqual({
+      state: "missing",
+      missing: [
+        ["skiftleder", 1],
+        ["skjenker", 2],
+      ],
+    })
+  })
+
+  it("has no strip for a cancelled shift", () => {
+    expect(shiftStatus({ ...WEEK.shifts[0], cancelled: true })).toEqual({
+      state: "cancelled",
+    })
+  })
+})
+
+describe("absentOn", () => {
+  it("names the absent holders of a place", () => {
+    expect(absentOn(WEEK.shifts[2].places[1])).toEqual(["Eira H. (syk)"])
+    expect(absentOn(WEEK.shifts[2].places[0])).toEqual([])
   })
 })
 
