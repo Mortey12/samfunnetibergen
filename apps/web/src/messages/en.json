@@ -962,6 +962,11 @@
       "skjenker": "Bartender",
       "kokk": "Cook"
     },
+    "kindsShort": {
+      "skiftleder": "SL",
+      "skjenker": "BT",
+      "kokk": "CK"
+    },
     "wish": {
       "want": "Want",
       "can": "Can",
@@ -988,6 +993,7 @@
       "empty": "Nobody matches the filters.",
       "trainsNew": "Trains new members",
       "trainsSkiftleder": "Trains shift leaders",
+      "trainsNewShort": "new",
       "needsShift": "Need a shift",
       "others": "Everyone else",
       "noTrainerHere": "No trainer on this shift",

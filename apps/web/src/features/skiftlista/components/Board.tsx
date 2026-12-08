@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeftRight, Clock, X } from "lucide-react"
+import { ArrowLeftRight, Clock, GraduationCap, X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import {
   Fragment,
@@ -398,7 +398,10 @@ export function Board({
           )}
         >
           <span className="flex flex-col">
-            <span className="font-heading">{member.name}</span>
+            <span className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 font-heading">{member.name}</span>
+              <QualificationMarks member={member} />
+            </span>
             {asking.has(member.volunteer_id) && (
               <Tag
                 className="w-fit text-xs normal-case tracking-normal"
@@ -493,23 +496,6 @@ export function Board({
             </Tag>
           )}
         </button>
-        <TrainsToggles
-          disabled={pending}
-          member={member}
-          onToggle={(kind, on) =>
-            run(
-              () =>
-                setTakesTrainees({
-                  groupId: week.group_id,
-                  volunteerId: member.volunteer_id,
-                  placeKind: kind,
-                  takesTrainees: on,
-                }),
-              undefined,
-              true,
-            )
-          }
-        />
         <button
           type="button"
           disabled={pending}
@@ -707,6 +693,19 @@ export function Board({
                   volunteerId: qualifyingMember.volunteer_id,
                   week: week.week_start,
                   ...patch,
+                }),
+              undefined,
+              true,
+            )
+          }
+          onTrains={(kind, on) =>
+            run(
+              () =>
+                setTakesTrainees({
+                  groupId: week.group_id,
+                  volunteerId: qualifyingMember.volunteer_id,
+                  placeKind: kind,
+                  takesTrainees: on,
                 }),
               undefined,
               true,
@@ -1451,48 +1450,93 @@ function RowCells({
 }
 
 /** "Lærer opp nye" and "Lærer opp skiftledere", for the approved. On from the start. */
-function TrainsToggles({
-  member,
-  disabled,
-  onToggle,
-}: {
-  member: PoolMember
-  disabled: boolean
-  onToggle: (kind: "skjenker" | "skiftleder", on: boolean) => void
-}) {
-  const t = useTranslations("Skiftlista.pool")
-  // Only approved skiftledere train, new members ("skjenker") or skiftledere.
-  if (member.qualifications.skiftleder !== "approved") return null
-  const kinds = (["skjenker", "skiftleder"] as const).filter(
+/** The kinds an approved skiftleder trains for: new members (if an approved skjenker) and skiftledere. */
+function trainerKinds(member: PoolMember): ("skjenker" | "skiftleder")[] {
+  if (member.qualifications.skiftleder !== "approved") return []
+  return (["skjenker", "skiftleder"] as const).filter(
     kind => member.qualifications[kind] === "approved",
   )
-  if (kinds.length === 0) return null
+}
+
+const markClass = "rounded-sm px-1 font-heading text-[11px] leading-4"
+
+/** Short tags on the name line: what someone may stand as here, and whom they train. */
+function QualificationMarks({ member }: { member: PoolMember }) {
+  const t = useTranslations("Skiftlista")
   return (
-    <div className="mt-1 flex flex-wrap gap-1">
-      {kinds.map(kind => {
-        const on = member.trains.includes(kind)
+    <>
+      {QUALIFICATION_KINDS.map(kind => {
+        const status = member.qualifications[kind]
+        if (!status) return null
         return (
-          <button
+          <span
             key={kind}
-            type="button"
-            aria-pressed={on}
-            aria-label={`${kind === "skjenker" ? t("trainsNew") : t("trainsSkiftleder")}: ${member.name}`}
-            disabled={disabled}
-            onClick={() => onToggle(kind, !on)}
+            title={`${t(`kinds.${kind}`)}: ${t(`qualifications.${status}`)}`}
             className={cn(
-              selectionControlVariants({
-                selected: on,
-                size: "none",
-                appearance: "soft",
-              }),
-              "px-2 py-0.5 text-xs",
+              markClass,
+              status === "approved"
+                ? "bg-[var(--navy-100)] text-[var(--navy-900)]"
+                : "border border-dashed border-border text-foreground-muted",
             )}
           >
-            {kind === "skjenker" ? t("trainsNew") : t("trainsSkiftleder")}
-          </button>
+            {t(`kindsShort.${kind}`)}
+          </span>
         )
       })}
-    </div>
+      {trainerKinds(member)
+        .filter(kind => member.trains.includes(kind))
+        .map(kind => (
+          <span
+            key={`trains-${kind}`}
+            title={
+              kind === "skjenker"
+                ? t("pool.trainsNew")
+                : t("pool.trainsSkiftleder")
+            }
+            className={cn(
+              markClass,
+              "inline-flex items-center gap-0.5 bg-[var(--green-100)] text-[var(--green-900)]",
+            )}
+          >
+            <GraduationCap aria-hidden className="size-3" />
+            {kind === "skjenker"
+              ? t("pool.trainsNewShort")
+              : t("kindsShort.skiftleder")}
+          </span>
+        ))}
+    </>
+  )
+}
+
+/** An on/off switch with its label on the left; a checkbox underneath. */
+function Switch({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  label: string
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm">
+      {label}
+      <input
+        checked={checked}
+        className="peer sr-only"
+        disabled={disabled}
+        aria-checked={checked}
+        onChange={event => onChange(event.target.checked)}
+        role="switch"
+        type="checkbox"
+      />
+      <span
+        aria-hidden
+        className="relative h-5 w-9 shrink-0 rounded-full border-2 border-border bg-muted transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-background after:transition-transform peer-checked:bg-success peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-border peer-disabled:opacity-50"
+      />
+    </label>
   )
 }
 
@@ -1558,7 +1602,7 @@ function ConfirmPlacement({
 }
 
 type QualificationChoice = "none" | "in_training" | "approved"
-const QUALIFICATION_KINDS = ["skjenker", "skiftleder", "kokk"] as const
+const QUALIFICATION_KINDS = ["skiftleder", "skjenker", "kokk"] as const
 
 /**
  * Gives, approves or removes a qualification on this bar, without a verv and
@@ -1571,6 +1615,7 @@ function QualificationsDialog({
   error,
   onWeek,
   onChange,
+  onTrains,
   onClose,
 }: {
   member: PoolMember
@@ -1582,22 +1627,66 @@ function QualificationsDialog({
     kind: (typeof QUALIFICATION_KINDS)[number],
     status: QualificationChoice,
   ) => void
+  onTrains: (kind: "skjenker" | "skiftleder", on: boolean) => void
   onClose: () => void
 }) {
   const t = useTranslations("Skiftlista")
   const ref = useModal(onClose)
   const [note, setNote] = useState(member.week_note ?? "")
   const noteId = useId()
+  const trains = trainerKinds(member)
+
+  function kindRow(kind: (typeof QUALIFICATION_KINDS)[number]) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span id={`q-${kind}`} className="font-heading">
+          {t(`kinds.${kind}`)}
+        </span>
+        <SegmentedControl<QualificationChoice>
+          aria-labelledby={`q-${kind}`}
+          onValueChange={value => {
+            if (!disabled) onChange(kind, value)
+          }}
+          options={(["none", "in_training", "approved"] as const).map(
+            value => ({
+              value,
+              label: t(`qualifications.${value}`),
+              disabled,
+            }),
+          )}
+          value={member.qualifications[kind] ?? "none"}
+        />
+      </div>
+    )
+  }
+
   return (
     <dialog
       aria-labelledby="qualifications-title"
       className={dialogClass}
       ref={ref}
     >
-      <div className="flex flex-col gap-4 p-6">
-        <h2 id="qualifications-title" className="font-heading text-xl">
-          {member.name}
-        </h2>
+      <div className="flex flex-col gap-3 p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="qualifications-title" className="font-heading text-xl">
+              {member.name}
+            </h2>
+            <p className="text-sm text-foreground-muted">
+              {member.week_off
+                ? t("pool.weekOff")
+                : t("pool.shiftsThisWeek", { count: member.shifts_this_week })}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label={t("qualifications.close")}
+            onClick={onClose}
+            className="rounded-sm p-1 text-foreground-muted hover:text-foreground"
+          >
+            <X aria-hidden className="size-5" />
+          </button>
+        </div>
         <h3 className="font-heading">{t("qualifications.heading")}</h3>
         <p className="text-sm text-foreground-muted">
           {t("qualifications.intro")}
@@ -1607,62 +1696,58 @@ function QualificationsDialog({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        {QUALIFICATION_KINDS.map(kind => (
-          <div key={kind} className="flex flex-col gap-1">
-            <span id={`q-${kind}`} className="font-heading">
-              {t(`kinds.${kind}`)}
-            </span>
-            <SegmentedControl<QualificationChoice>
-              aria-labelledby={`q-${kind}`}
-              onValueChange={value => {
-                if (!disabled) onChange(kind, value)
-              }}
-              options={(["none", "in_training", "approved"] as const).map(
-                value => ({
-                  value,
-                  label: t(`qualifications.${value}`),
-                  disabled,
-                }),
-              )}
-              value={member.qualifications[kind] ?? "none"}
-            />
+        {kindRow("skiftleder")}
+        {/* Only an approved skiftleder trains others. */}
+        {trains.length > 0 && (
+          <div className="flex flex-col gap-2 border-l-2 border-success pl-3">
+            {trains.map(kind => (
+              <Switch
+                key={kind}
+                checked={member.trains.includes(kind)}
+                disabled={disabled}
+                label={
+                  kind === "skjenker"
+                    ? t("pool.trainsNew")
+                    : t("pool.trainsSkiftleder")
+                }
+                onChange={on => onTrains(kind, on)}
+              />
+            ))}
           </div>
-        ))}
-        <h3 className="font-heading">{t("weekPanel.heading")}</h3>
-        <label className="flex items-center gap-2">
-          <input
+        )}
+        {kindRow("skjenker")}
+        <div className="border-t-2 border-border pt-3">{kindRow("kokk")}</div>
+        <div className="flex flex-col gap-3 border-t-2 border-border pt-3">
+          <h3 className="font-heading">{t("weekPanel.heading")}</h3>
+          <Switch
             checked={member.week_off}
-            className="size-4 accent-primary"
             disabled={disabled}
-            onChange={event => onWeek({ off: event.target.checked })}
-            type="checkbox"
+            label={t("weekPanel.off")}
+            onChange={off => onWeek({ off })}
           />
-          {t("weekPanel.off")}
-        </label>
-        <label className="flex flex-col gap-1" htmlFor={noteId}>
-          <span className="text-sm">{t("weekPanel.note")}</span>
-          <Textarea
-            id={noteId}
-            maxLength={500}
-            onChange={event => setNote(event.target.value)}
-            rows={2}
-            value={note}
-          />
-        </label>
-        <div className="flex justify-end">
-          <Button
-            disabled={disabled || note === (member.week_note ?? "")}
-            onClick={() => onWeek({ note: note.trim() === "" ? null : note })}
-            size="sm"
-            variant="neutral"
-          >
-            {t("weekPanel.saveNote")}
-          </Button>
-        </div>
-        <div className="flex justify-end">
-          <Button onClick={onClose} size="sm" variant="neutral">
-            {t("qualifications.close")}
-          </Button>
+          <label className="flex flex-col gap-1" htmlFor={noteId}>
+            <span className="text-sm">{t("weekPanel.note")}</span>
+            <Textarea
+              id={noteId}
+              maxLength={500}
+              onChange={event => setNote(event.target.value)}
+              rows={2}
+              value={note}
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button
+              disabled={disabled || note === (member.week_note ?? "")}
+              onClick={() => onWeek({ note: note.trim() === "" ? null : note })}
+              size="sm"
+              variant="neutral"
+            >
+              {t("weekPanel.saveNote")}
+            </Button>
+            <Button onClick={onClose} size="sm" variant="neutral">
+              {t("qualifications.close")}
+            </Button>
+          </div>
         </div>
       </div>
     </dialog>
