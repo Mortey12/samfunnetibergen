@@ -1088,6 +1088,15 @@
       "ideaLabel": "What could be better?",
       "ideaPlaceholder": "Say what you would do, and why."
     },
+    "publishAsk": {
+      "title": "Publish the week?",
+      "free": "{count, plural, one {The week still has # free place.} other {The week still has # free places.}}",
+      "suggestions": "{count, plural, one {There is # suggestion.} other {There are # suggestions.}}",
+      "show": "Show suggestions first",
+      "accept": "Accept the suggestions and publish",
+      "without": "Publish without suggestions",
+      "cancel": "Cancel"
+    },
     "confirm": {
       "title": "Place them anyway?",
       "intro": "{name} does not meet everything the place requires:",
