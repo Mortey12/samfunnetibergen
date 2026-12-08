@@ -953,6 +953,14 @@ export function Board({
                                       {t("board.absent")}
                                     </Tag>
                                   )}
+                                  {p.absent && p.absence_message && (
+                                    <span
+                                      className="block max-w-full truncate text-xs text-foreground-muted"
+                                      title={p.absence_message}
+                                    >
+                                      {p.absence_message}
+                                    </span>
+                                  )}
                                   {mergeCourseWarnings(p.warnings).map(w => (
                                     <Tag
                                       key={`${w.code}-${JSON.stringify(w.data)}`}
