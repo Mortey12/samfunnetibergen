@@ -5,6 +5,7 @@ import type { z } from "zod"
 
 import { personalAppBaseUrl } from "@/lib/integrations/kvarteret-personal/base-url"
 import { injectActiveTraceContext } from "@/lib/observability"
+import { skiftlistaDemo } from "@/lib/skiftlista-demo"
 import { codeBodySchema } from "../domain/types"
 
 /**
@@ -44,7 +45,9 @@ export function shiftsUrl(path: string): string {
 }
 
 export function personalLoginUrl(next = "/skiftlista"): string {
-  return `${personalAppBaseUrl()}/login?next=${encodeURIComponent(next)}`
+  // The hosted demo serves Personal's login under this site's address.
+  const base = skiftlistaDemo() ? "" : personalAppBaseUrl()
+  return `${base}/login?next=${encodeURIComponent(next)}`
 }
 
 function versionFrom(response: Response): number | null {

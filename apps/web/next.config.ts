@@ -4,6 +4,7 @@ import { withPostHogConfig } from "@posthog/nextjs-config"
 import type { NextConfig } from "next"
 import createNextIntlPlugin from "next-intl/plugin"
 
+import { DEMO_PERSONAL_PATHS, skiftlistaDemo } from "./src/lib/skiftlista-demo"
 import { legacyStudioRedirects } from "./src/lib/studio-url"
 
 const withNextIntl = createNextIntlPlugin()
@@ -110,7 +111,20 @@ const nextConfig: NextConfig = {
     ]
   },
   async rewrites() {
+    // Hosted Skiftlista demo only: Personal's login under this site's address.
+    const personal = (process.env.PERSONAL_APP_BASE_URL ?? "").replace(
+      /\/+$/,
+      "",
+    )
+    const demo =
+      skiftlistaDemo() && personal
+        ? DEMO_PERSONAL_PATHS.map(source => ({
+            source,
+            destination: `${personal}${source}`,
+          }))
+        : []
     return [
+      ...demo,
       {
         source: "/ingest/static/:path*",
         destination: "https://eu-assets.i.posthog.com/static/:path*",

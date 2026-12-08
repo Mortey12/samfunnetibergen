@@ -3,6 +3,7 @@ import createMiddleware from "next-intl/middleware"
 
 import { routing } from "./i18n/routing"
 import { localeFromAcceptLanguage } from "./lib/browser-locale"
+import { demoRoute, skiftlistaDemo } from "./lib/skiftlista-demo"
 
 const intlMiddleware = createMiddleware(routing)
 
@@ -18,6 +19,14 @@ export default function proxy(request: NextRequest) {
   }
 
   const { pathname } = request.nextUrl
+  if (skiftlistaDemo()) {
+    const route = demoRoute(pathname)
+    // Rewritten to Personal in next.config.ts.
+    if (route === "personal") return NextResponse.next()
+    if (route === "elsewhere") {
+      return NextResponse.redirect(new URL("/nb/skiftlista", request.url))
+    }
+  }
   const hasLocalePrefix = routing.locales.some(
     locale => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   )
