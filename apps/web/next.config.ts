@@ -111,7 +111,8 @@ const nextConfig: NextConfig = {
     ]
   },
   async rewrites() {
-    // Hosted Skiftlista demo only: Personal's login under this site's address.
+    // Hosted Skiftlista demo only: Personal's admin pages and login under this site's address.
+    // Before the site's own pages, so "/" is Personal's Oversikt.
     const personal = (process.env.PERSONAL_APP_BASE_URL ?? "").replace(
       /\/+$/,
       "",
@@ -123,21 +124,23 @@ const nextConfig: NextConfig = {
             destination: `${personal}${source}`,
           }))
         : []
-    return [
-      ...demo,
-      {
-        source: "/ingest/static/:path*",
-        destination: "https://eu-assets.i.posthog.com/static/:path*",
-      },
-      {
-        source: "/ingest/array/:path*",
-        destination: "https://eu-assets.i.posthog.com/array/:path*",
-      },
-      {
-        source: "/ingest/:path*",
-        destination: "https://eu.i.posthog.com/:path*",
-      },
-    ]
+    return {
+      beforeFiles: demo,
+      afterFiles: [
+        {
+          source: "/ingest/static/:path*",
+          destination: "https://eu-assets.i.posthog.com/static/:path*",
+        },
+        {
+          source: "/ingest/array/:path*",
+          destination: "https://eu-assets.i.posthog.com/array/:path*",
+        },
+        {
+          source: "/ingest/:path*",
+          destination: "https://eu.i.posthog.com/:path*",
+        },
+      ],
+    }
   },
   skipTrailingSlashRedirect: true,
 }
