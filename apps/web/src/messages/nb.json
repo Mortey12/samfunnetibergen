@@ -1058,6 +1058,15 @@
       "ideaLabel": "Hva kunne vært bedre?",
       "ideaPlaceholder": "Si gjerne hva du ville gjort, og hvorfor."
     },
+    "publishAsk": {
+      "title": "Publisere uka?",
+      "free": "{count, plural, one {Uka har fortsatt # ledig plass.} other {Uka har fortsatt # ledige plasser.}}",
+      "suggestions": "{count, plural, one {Det finnes # forslag.} other {Det finnes # forslag.}}",
+      "show": "Vis forslag først",
+      "accept": "Godta forslagene og publiser",
+      "without": "Publiser uten forslag",
+      "cancel": "Avbryt"
+    },
     "confirm": {
       "title": "Sette inn likevel?",
       "intro": "{name} oppfyller ikke alt plassen krever:",

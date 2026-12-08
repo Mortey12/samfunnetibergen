@@ -133,6 +133,8 @@ export function Board({
   const [search, setSearch] = useState("")
   const [pending, startTransition] = useTransition()
   const [reportOpen, setReportOpen] = useState(false)
+  // Publishing a draft week with free places asks about the suggestions first.
+  const [publishAsk, setPublishAsk] = useState(false)
   // A day picked in the header: the pool is sorted by the answers for that day.
   const [day, setDay] = useState<string | null>(null)
   const poolRef = useRef<HTMLElement>(null)
@@ -339,6 +341,34 @@ export function Board({
 
   function place(volunteerId: number) {
     if (selected) placeOn(selected.place.place_id, volunteerId)
+  }
+
+  // The suggestions the publish question offers: those on screen, else the
+  // engine's for the week.
+  const offered = suggestions ?? hints
+
+  function publish(withSuggestions: Suggestion[] = []) {
+    setPublishAsk(false)
+    run(async () => {
+      let version = week.version
+      if (withSuggestions.length > 0) {
+        const placed = await acceptSuggestions({
+          pairs: withSuggestions.map(s => ({
+            placeId: s.place_id,
+            volunteerId: s.volunteer_id,
+          })),
+          version,
+        })
+        if (!placed.ok) return placed
+        version = placed.version ?? version
+      }
+      return setWeekState({
+        groupId: week.group_id,
+        week: week.week_start,
+        publish: true,
+        version,
+      })
+    })
   }
 
   function showSuggestions(show: boolean) {
@@ -608,16 +638,22 @@ export function Board({
           )}
           <Button
             disabled={pending}
-            onClick={() =>
-              run(() =>
-                setWeekState({
-                  groupId: week.group_id,
-                  week: week.week_start,
-                  publish: week.state === "draft",
-                  version: week.version,
-                }),
-              )
-            }
+            onClick={() => {
+              if (week.state === "published") {
+                run(() =>
+                  setWeekState({
+                    groupId: week.group_id,
+                    week: week.week_start,
+                    publish: false,
+                    version: week.version,
+                  }),
+                )
+              } else if (summary.free > 0 && offered.length > 0) {
+                setPublishAsk(true)
+              } else {
+                publish()
+              }
+            }}
             size="sm"
             variant={week.state === "draft" ? "default" : "neutral"}
           >
@@ -676,6 +712,20 @@ export function Board({
             setConfirm(null)
             go()
           }}
+        />
+      )}
+      {publishAsk && (
+        <PublishQuestion
+          free={summary.free}
+          count={offered.length}
+          shown={suggestions !== null}
+          onCancel={() => setPublishAsk(false)}
+          onShow={() => {
+            setPublishAsk(false)
+            showSuggestions(true)
+          }}
+          onAccept={() => publish(offered)}
+          onPublish={() => publish()}
         />
       )}
       {qualifyingMember && (
@@ -1535,6 +1585,58 @@ function ConfirmPlacement({
           </Button>
           <Button autoFocus onClick={onConfirm} size="sm">
             {t("ok")}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+/**
+ * Asked when a draft week with free places is published: show the engine's
+ * suggestions first, or, when they are on screen, accept them and publish.
+ */
+function PublishQuestion({
+  free,
+  count,
+  shown,
+  onShow,
+  onAccept,
+  onPublish,
+  onCancel,
+}: {
+  free: number
+  count: number
+  shown: boolean
+  onShow: () => void
+  onAccept: () => void
+  onPublish: () => void
+  onCancel: () => void
+}) {
+  const t = useTranslations("Skiftlista.publishAsk")
+  const ref = useModal(onCancel)
+  return (
+    <dialog
+      aria-labelledby="publish-ask-title"
+      className={dialogClass}
+      ref={ref}
+    >
+      <div className="flex flex-col gap-4 p-6">
+        <h2 id="publish-ask-title" className="font-heading text-xl">
+          {t("title")}
+        </h2>
+        <p>
+          {t("free", { count: free })} {t("suggestions", { count })}
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={onCancel} size="sm" variant="neutral">
+            {t("cancel")}
+          </Button>
+          <Button onClick={onPublish} size="sm" variant="neutral">
+            {t("without")}
+          </Button>
+          <Button autoFocus onClick={shown ? onAccept : onShow} size="sm">
+            {shown ? t("accept") : t("show")}
           </Button>
         </div>
       </div>
