@@ -39,6 +39,7 @@ import {
   setWeekState,
 } from "../actions/board"
 import {
+  absentOn,
   addDays,
   buildGrid,
   dayAnswer,
@@ -55,6 +56,7 @@ import {
   placeSlots,
   rankByDay,
   rankPool,
+  shiftStatus,
   summarize,
   timeOnShift,
   trainingRoles,
@@ -800,26 +802,34 @@ export function Board({
                           ? "grid grid-rows-subgrid"
                           : "flex flex-col gap-2",
                         { "opacity-60": shift.cancelled },
+                        STATUS_BORDER[shiftStatus(shift).state],
                       )}
                     >
                       <div
                         style={slots ? { gridRow: 1 } : undefined}
-                        className="flex items-baseline justify-between gap-2 text-sm"
+                        className="flex flex-col gap-1"
                       >
-                        <span className="text-foreground-muted">
-                          {osloTime(shift.starts_at)}–{osloTime(shift.ends_at)}
-                          {shift.title !== row.title && (
-                            <span className="block font-heading text-foreground">
-                              {shift.title}
-                            </span>
+                        <ShiftStrip shift={shift} />
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="text-foreground-muted">
+                            {osloTime(shift.starts_at)}–
+                            {osloTime(shift.ends_at)}
+                            {shift.title !== row.title && (
+                              <span className="block font-heading text-foreground">
+                                {shift.title}
+                              </span>
+                            )}
+                          </span>
+                          {shift.cancelled && (
+                            <Tag variant="outline">{t("board.cancelled")}</Tag>
                           )}
-                        </span>
-                        {shift.cancelled && (
-                          <Tag variant="outline">{t("board.cancelled")}</Tag>
-                        )}
+                        </div>
                       </div>
                       {shift.places.map((place, placeIndex) => {
                         const free = isFree(place)
+                        const absent = absentOn(place)
+                        const paired =
+                          free && absent.length > 0 && !shift.cancelled
                         const isSelected =
                           selected?.place.place_id === place.place_id
                         const suggestion = suggestedFor.get(place.place_id)
@@ -839,7 +849,11 @@ export function Board({
                                   }
                                 : undefined
                             }
-                            className="flex flex-col gap-1"
+                            className={cn(
+                              "flex flex-col gap-1",
+                              paired &&
+                                "rounded-base border-2 border-destructive/60 bg-destructive/5 p-1",
+                            )}
                           >
                             {place.placements.map(p => (
                               <div
@@ -1077,7 +1091,9 @@ export function Board({
                                       ? "border-primary text-primary"
                                       : suggestion
                                         ? "border-primary/50 bg-primary/5"
-                                        : "border-border text-foreground-muted",
+                                        : paired
+                                          ? "ml-3 border-destructive"
+                                          : "border-border text-foreground-muted",
                                 )}
                               >
                                 <span className="text-xs uppercase tracking-widest">
@@ -1122,6 +1138,13 @@ export function Board({
                                   t("board.choose")
                                 ) : suggestion ? (
                                   `${t("board.suggested")}${suggestion.role ? ` (${t(`roles.${suggestion.role}`)})` : ""}: ${names.get(suggestion.volunteer_id) ?? ""}`
+                                ) : paired ? (
+                                  <span className="text-destructive">
+                                    {t("board.replacementFor", {
+                                      name: absent.join(", "),
+                                    })}
+                                    : {t("board.free").toLowerCase()}
+                                  </span>
                                 ) : (
                                   t("board.free")
                                 )}
@@ -1336,6 +1359,42 @@ function useFitToScreen(ref: RefObject<HTMLElement | null>): number | null {
     }
   }, [ref])
   return height
+}
+
+const STATUS_BORDER = {
+  full: "border-success",
+  missing: "border-destructive",
+  cancelled: "",
+}
+
+/** What a shift still needs, or that it is full, as a strip on top of its card. */
+function ShiftStrip({ shift }: { shift: BoardShift }) {
+  const t = useTranslations("Skiftlista")
+  const locale = useLocale()
+  const status = shiftStatus(shift)
+  if (status.state === "cancelled") return null
+  return (
+    <div
+      className={cn(
+        "-mx-2 -mt-2 rounded-t-base px-2 py-1 font-heading text-xs",
+        status.state === "full"
+          ? "bg-success/15 text-success"
+          : "bg-destructive/10 text-destructive",
+      )}
+    >
+      {status.state === "full"
+        ? `✓ ${t("board.status.full")}`
+        : t("board.status.missing", {
+            list: new Intl.ListFormat(locale, { type: "conjunction" }).format(
+              status.missing.map(([kind, count]) =>
+                t.has(`board.status.kinds.${kind}`)
+                  ? t(`board.status.kinds.${kind}`, { count })
+                  : `${count} ${t(`kinds.${kind}`)}`,
+              ),
+            ),
+          })}
+    </div>
+  )
 }
 
 /** A row's cards span its lines: the time, one line per place, then warnings. */

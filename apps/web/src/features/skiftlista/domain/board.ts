@@ -184,6 +184,33 @@ export function isFree(place: BoardPlace): boolean {
   return place.placements.every(p => p.absent)
 }
 
+export type ShiftStatus =
+  | { state: "cancelled" }
+  | { state: "full" }
+  | { state: "missing"; missing: [string, number][] }
+
+/**
+ * The strip at the top of a shift: full, or the places still missing by kind,
+ * in the order the kinds first appear on the shift.
+ */
+export function shiftStatus(shift: BoardShift): ShiftStatus {
+  if (shift.cancelled) return { state: "cancelled" }
+  const missing = new Map<string, number>()
+  for (const place of shift.places) {
+    if (isFree(place)) {
+      missing.set(place.place_kind, (missing.get(place.place_kind) ?? 0) + 1)
+    }
+  }
+  return missing.size === 0
+    ? { state: "full" }
+    : { state: "missing", missing: [...missing] }
+}
+
+/** The people off sick or away on a place, whose place still needs filling. */
+export function absentOn(place: BoardPlace): string[] {
+  return place.placements.filter(p => p.absent).map(p => p.name)
+}
+
 function allWarnings(week: BoardWeek): ShiftWarning[] {
   return week.shifts.flatMap(shift => [
     ...shift.warnings,
