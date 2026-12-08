@@ -206,6 +206,27 @@ export function shiftStatus(shift: BoardShift): ShiftStatus {
     : { state: "missing", missing: [...missing] }
 }
 
+/** The mark under a day in the phone's week strip: the worst of its shifts. */
+export type DayMark = "missing" | "asking" | "full" | "none"
+
+export function dayMark(shifts: BoardShift[], day: string): DayMark {
+  const open = shifts.filter(s => !s.cancelled && osloDay(s.starts_at) === day)
+  if (open.length === 0) return "none"
+  if (open.some(s => shiftStatus(s).state === "missing")) return "missing"
+  if (open.some(s => s.requested_by.length > 0)) return "asking"
+  return "full"
+}
+
+/** The seven days of the week that starts on ``weekStart``. */
+export function weekDays(weekStart: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+}
+
+/** The day the phone view opens on: today if it is in the week, else the first day. */
+export function firstPhoneDay(days: string[], today: string): string {
+  return days.includes(today) ? today : days[0]
+}
+
 /** The people off sick or away on a place, whose place still needs filling. */
 export function absentOn(place: BoardPlace): string[] {
   return place.placements.filter(p => p.absent).map(p => p.name)
