@@ -211,6 +211,14 @@ export function Board({
     ? (hints.find(h => h.place_id === selected.place.place_id)?.volunteer_id ??
       null)
     : null
+  // Who is already on the chosen shift, and who of them reported absence.
+  const onSelected = selected
+    ? selected.shift.places.flatMap(place => place.placements)
+    : []
+  const onSelectedIds = onSelected.map(p => p.volunteer_id)
+  const absentOnSelected = onSelected
+    .filter(p => p.absent)
+    .map(p => p.volunteer_id)
   // The shifts the pool is answering for: the chosen place's, or the day's.
   const contextShiftIds = selected
     ? [selected.shift.shift_id]
@@ -234,6 +242,7 @@ export function Board({
                 suggested: suggestedHere,
                 requested: selected.shift.requested_by,
                 weekShiftIds,
+                onShift: onSelectedIds,
               }
             : null,
           week.group_id,
@@ -378,10 +387,12 @@ export function Board({
     router.push(`${pathname}?${params.toString()}`)
   }
 
-  const needsShift = visiblePool.filter(m =>
-    needsTrainingShift(m, week.group_id),
-  )
-  const others = visiblePool.filter(m => !needsTrainingShift(m, week.group_id))
+  // Someone already on the chosen shift doesn't need it.
+  const needsHere = (m: PoolMember) =>
+    needsTrainingShift(m, week.group_id) &&
+    !onSelectedIds.includes(m.volunteer_id)
+  const needsShift = visiblePool.filter(needsHere)
+  const others = visiblePool.filter(m => !needsHere(m))
   const trainedOnSelected = selected
     ? selected.shift.places.flatMap(place =>
         place.placements
@@ -444,6 +455,14 @@ export function Board({
                 variant="outline"
               >
                 {t("pool.suggestedHere")}
+              </Tag>
+            )}
+            {absentOnSelected.includes(member.volunteer_id) && (
+              <Tag
+                className="w-fit text-xs normal-case tracking-normal"
+                variant="destructive"
+              >
+                {t("board.absent")}
               </Tag>
             )}
             {contextShiftIds.length > 0 &&
