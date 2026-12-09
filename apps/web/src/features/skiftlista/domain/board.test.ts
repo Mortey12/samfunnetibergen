@@ -456,6 +456,20 @@ describe("rankPool", () => {
     ])
   })
 
+  it("puts those already on the shift last, also when absent", () => {
+    const pool = [
+      member("Anna", { wishes: { "21": "can" } }),
+      member("Bo", { wishes: { "21": "want" } }),
+    ]
+    const context = {
+      shiftId: 21,
+      kind: "skjenker" as const,
+      trainedOnShift: [],
+      onShift: [member("Bo").volunteer_id],
+    }
+    expect(names(rankPool(pool, context, 7))).toEqual(["Anna", "Bo"])
+  })
+
   it("puts a trainee first only when someone on the shift trains them", () => {
     const pool = [
       member("Kari", { wishes: { "21": "want" } }),

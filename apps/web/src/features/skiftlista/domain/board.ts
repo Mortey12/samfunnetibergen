@@ -373,6 +373,8 @@ export type PoolContext = {
   requested?: number[]
   // Every shift of the week, to count each person's other options.
   weekShiftIds?: number[]
+  // Who is already on the shift, absent or not: they go last.
+  onShift?: number[]
 } | null
 
 const ANSWER_RANK: Record<string, number> = { want: 0, can: 1, cannot: 3 }
@@ -424,6 +426,7 @@ export function rankPool(
       member.qualifications[context.kind] === "in_training" || onTrialHere
     const answer = member.wishes[String(context.shiftId)]
     return [
+      context.onShift?.includes(member.volunteer_id) ? 1 : 0,
       context.requested?.includes(member.volunteer_id) ? 0 : 1,
       member.volunteer_id === context.suggested ? 0 : 1,
       qualified ? 0 : 1,
