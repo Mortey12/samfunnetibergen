@@ -1367,10 +1367,10 @@ const BOTTOM_GAP = 16
 const MIN_POOL_HEIGHT = 420
 
 /**
- * The height that keeps the pool beside the board fully on screen when the page
- * opens, from where it starts down to the bottom of the window. Once the page
- * is scrolled the pool sticks below the header with the same height. Only when
- * the pool is beside the board (xl); below that it keeps its fixed height.
+ * The height that keeps the pool beside the board fully on screen: from where
+ * it is now down to the bottom of the window. Measured again on scroll, so once
+ * the pool sticks below the header it fills the window. Only when the pool is
+ * beside the board (xl); below that it keeps its fixed height.
  */
 function useFitToScreen(ref: RefObject<HTMLElement | null>): number | null {
   const [height, setHeight] = useState<number | null>(null)
@@ -1385,7 +1385,7 @@ function useFitToScreen(ref: RefObject<HTMLElement | null>): number | null {
       // The grid the pool sits in, not the pool: once stuck, the pool's own top
       // is where it sticks, not where it starts.
       const start = element.parentElement ?? element
-      const top = start.getBoundingClientRect().top + window.scrollY
+      const top = Math.max(STICKY_TOP, start.getBoundingClientRect().top)
       const room = window.innerHeight - BOTTOM_GAP
       setHeight(
         Math.round(
@@ -1394,12 +1394,20 @@ function useFitToScreen(ref: RefObject<HTMLElement | null>): number | null {
       )
     }
     measure()
+    let frame = 0
+    function onScroll() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
     // Alerts and counters above the board move the pool when they come and go.
     const observer = new ResizeObserver(measure)
     observer.observe(document.body)
     window.addEventListener("resize", measure)
     wide.addEventListener("change", measure)
     return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("scroll", onScroll)
       observer.disconnect()
       window.removeEventListener("resize", measure)
       wide.removeEventListener("change", measure)
