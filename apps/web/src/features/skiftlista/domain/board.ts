@@ -218,14 +218,33 @@ export function mergeCourseWarnings(warnings: ShiftWarning[]): ShiftWarning[] {
 /** What a counter at the top of the board counts, so a click can point it out. */
 export type BoardFocus = "problems" | "warnings" | "free"
 
+const SEVERITY = { problems: "problem", warnings: "warning" } as const
+
+/** Whether a warning is one the counter counts. */
+export function warningCounts(
+  warning: ShiftWarning,
+  focus: BoardFocus,
+): boolean {
+  return focus !== "free" && warning.severity === SEVERITY[focus]
+}
+
+/** Whether a person's placement carries a warning the counter counts. */
+export function placementHas(
+  placement: BoardPlacement,
+  focus: BoardFocus,
+): boolean {
+  return placement.warnings.some(w => warningCounts(w, focus))
+}
+
 /** Whether a shift has what the counter counts. */
 export function shiftHas(shift: BoardShift, focus: BoardFocus): boolean {
   if (focus === "free") return !shift.cancelled && shift.places.some(isFree)
-  const severity = focus === "problems" ? "problem" : "warning"
-  return [
-    ...shift.warnings,
-    ...shift.places.flatMap(place => place.placements.flatMap(p => p.warnings)),
-  ].some(w => w.severity === severity)
+  return (
+    shift.warnings.some(w => warningCounts(w, focus)) ||
+    shift.places.some(place =>
+      place.placements.some(p => placementHas(p, focus)),
+    )
+  )
 }
 
 export type BoardSummary = {

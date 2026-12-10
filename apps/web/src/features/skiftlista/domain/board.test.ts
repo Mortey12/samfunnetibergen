@@ -13,6 +13,7 @@ import {
   otherWantDays,
   parseWeek,
   placeFit,
+  placementHas,
   placeSlots,
   rankByDay,
   rankPool,
@@ -240,6 +241,29 @@ describe("shiftHas", () => {
     expect(shiftHas(uncovered, "free")).toBe(true)
     expect(shiftHas(day, "free")).toBe(false)
     expect(shiftHas({ ...evening, cancelled: true }, "free")).toBe(false)
+  })
+
+  it("points at the person whose placement carries the warning", () => {
+    const course = {
+      code: "prerequisite_overridden",
+      severity: "warning" as const,
+      data: { course_id: 1 },
+    }
+    const [, day] = WEEK.shifts
+    const [clara, tuva] = day.places.map(place => place.placements[0])
+    const flagged = { ...tuva, warnings: [course] }
+    expect(placementHas(flagged, "warnings")).toBe(true)
+    expect(placementHas(flagged, "problems")).toBe(false)
+    expect(placementHas(clara, "warnings")).toBe(false)
+    expect(
+      shiftHas(
+        {
+          ...day,
+          places: [day.places[0], { ...day.places[1], placements: [flagged] }],
+        },
+        "warnings",
+      ),
+    ).toBe(true)
   })
 })
 

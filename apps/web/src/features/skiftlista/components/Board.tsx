@@ -53,6 +53,7 @@ import {
   otherWantDays,
   type PoolFilter,
   placeFit,
+  placementHas,
   placeSlots,
   rankByDay,
   rankPool,
@@ -60,6 +61,7 @@ import {
   summarize,
   timeOnShift,
   trainingRoles,
+  warningCounts,
 } from "../domain/board"
 import type {
   ActionResult,
@@ -93,6 +95,9 @@ const card = "rounded-base border-2 border-border bg-card shadow-shadow"
 // The design system has no yellow tag; warnings use the orange secondary
 // colour so they read differently from the red problems.
 const warningTag = "border-secondary bg-secondary text-secondary-foreground"
+
+// What a clicked counter points out: the person, the shift's own warning or the free place.
+const pointedOutFrame = "ring-2 ring-foreground ring-offset-2"
 
 function daysUntil(day: string, today: string): number {
   const ms = Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)
@@ -938,9 +943,8 @@ export function Board({
                           : "flex flex-col gap-2",
                         { "opacity-60": shift.cancelled },
                         pointedOut &&
-                          (shiftHas(shift, pointedOut)
-                            ? "ring-2 ring-foreground"
-                            : "opacity-30"),
+                          !shiftHas(shift, pointedOut) &&
+                          "opacity-30",
                       )}
                     >
                       <div
@@ -985,7 +989,12 @@ export function Board({
                             {place.placements.map(p => (
                               <div
                                 key={p.placement_id}
-                                className="flex min-w-0 flex-col gap-1 rounded-base border border-border px-2 py-1 text-sm"
+                                className={cn(
+                                  "flex min-w-0 flex-col gap-1 rounded-base border border-border px-2 py-1 text-sm",
+                                  pointedOut &&
+                                    placementHas(p, pointedOut) &&
+                                    pointedOutFrame,
+                                )}
                               >
                                 {/* The kind and the remove button on one line, so the name and
                                     the labels below get the whole width. */}
@@ -1206,6 +1215,7 @@ export function Board({
                                 }
                                 className={cn(
                                   "focus-brutal flex flex-col items-start rounded-base border-2 border-dashed px-2 py-1 text-left text-sm",
+                                  pointedOut === "free" && pointedOutFrame,
                                   fit
                                     ? {
                                         "border-success bg-success/10":
@@ -1283,6 +1293,9 @@ export function Board({
                             className={cn(
                               "max-w-full text-left text-xs whitespace-normal normal-case tracking-normal",
                               w.severity !== "problem" && warningTag,
+                              pointedOut &&
+                                warningCounts(w, pointedOut) &&
+                                pointedOutFrame,
                             )}
                             variant={
                               w.severity === "problem"
