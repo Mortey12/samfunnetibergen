@@ -16,6 +16,7 @@ import {
   placeSlots,
   rankByDay,
   rankPool,
+  shiftHas,
   summarize,
   timeOnShift,
   trainingRoles,
@@ -225,6 +226,20 @@ describe("summarize", () => {
     expect(summary.free).toBe(2)
     expect(summary.answered).toBe(2)
     expect(summary.trialWithoutShift.map(m => m.name)).toEqual(["Nora"])
+  })
+})
+
+describe("shiftHas", () => {
+  it("finds the shifts a counter counts", () => {
+    const [evening, day, uncovered] = WEEK.shifts
+    expect(shiftHas(uncovered, "problems")).toBe(true)
+    expect(shiftHas(day, "problems")).toBe(false)
+    expect(shiftHas(uncovered, "warnings")).toBe(false)
+    // An empty place and a place whose holder is off sick are both free.
+    expect(shiftHas(evening, "free")).toBe(true)
+    expect(shiftHas(uncovered, "free")).toBe(true)
+    expect(shiftHas(day, "free")).toBe(false)
+    expect(shiftHas({ ...evening, cancelled: true }, "free")).toBe(false)
   })
 })
 

@@ -40,6 +40,7 @@ import {
 } from "../actions/board"
 import {
   addDays,
+  type BoardFocus,
   buildGrid,
   dayAnswer,
   filterPool,
@@ -55,6 +56,7 @@ import {
   placeSlots,
   rankByDay,
   rankPool,
+  shiftHas,
   summarize,
   timeOnShift,
   trainingRoles,
@@ -130,6 +132,7 @@ export function Board({
   // The placement whose arrive and leave times are being set.
   const [timing, setTiming] = useState<number | null>(null)
   const [filters, setFilters] = useState<PoolFilter[]>([])
+  const [focus, setFocus] = useState<BoardFocus | null>(null)
   const [search, setSearch] = useState("")
   const [pending, startTransition] = useTransition()
   const [reportOpen, setReportOpen] = useState(false)
@@ -564,6 +567,36 @@ export function Board({
         : t("errors.generic")
     : null
 
+  // A counter that has dropped to nothing points out nothing.
+  const pointedOut = focus && summary[focus] > 0 ? focus : null
+
+  useEffect(() => {
+    if (!pointedOut) return
+    document.querySelector("[data-pointed-out]")?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+      inline: "center",
+    })
+  }, [pointedOut])
+
+  function counter(kind: BoardFocus, tag: ReactNode) {
+    return (
+      <button
+        type="button"
+        aria-pressed={pointedOut === kind}
+        title={t("counters.pointOut")}
+        onClick={() => setFocus(pointedOut === kind ? null : kind)}
+        className={cn(
+          "focus-brutal rounded-base transition-opacity hover:opacity-80",
+          pointedOut && pointedOut !== kind && "opacity-50",
+          pointedOut === kind && "ring-2 ring-foreground ring-offset-2",
+        )}
+      >
+        {tag}
+      </button>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {week.state === "draft" && (
@@ -574,23 +607,52 @@ export function Board({
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">
-          {summary.problems > 0 && (
-            <Tag variant="destructive">
-              {t("counters.problems", { count: summary.problems })}
-            </Tag>
+          {summary.problems > 0 &&
+            counter(
+              "problems",
+              <Tag variant="destructive">
+                {t("counters.problems", { count: summary.problems })}
+              </Tag>,
+            )}
+          {summary.warnings > 0 &&
+            counter(
+              "warnings",
+              <Tag className={warningTag}>
+                {t("counters.warnings", { count: summary.warnings })}
+              </Tag>,
+            )}
+          {summary.free > 0 ? (
+            counter(
+              "free",
+              <Tag>{t("counters.free", { count: summary.free })}</Tag>,
+            )
+          ) : (
+            <Tag>{t("counters.free", { count: summary.free })}</Tag>
           )}
-          {summary.warnings > 0 && (
-            <Tag className={warningTag}>
-              {t("counters.warnings", { count: summary.warnings })}
-            </Tag>
-          )}
-          <Tag>{t("counters.free", { count: summary.free })}</Tag>
           {summary.trialWithoutShift.length > 0 && (
-            <Tag className={warningTag}>
-              {t("counters.trialWithoutShift", {
-                count: summary.trialWithoutShift.length,
-              })}
-            </Tag>
+            <button
+              type="button"
+              aria-pressed={filters.includes("trial")}
+              title={t("counters.showInPool")}
+              onClick={() =>
+                setFilters(current =>
+                  current.includes("trial")
+                    ? current.filter(f => f !== "trial")
+                    : [...current, "trial"],
+                )
+              }
+              className={cn(
+                "focus-brutal rounded-base transition-opacity hover:opacity-80",
+                filters.includes("trial") &&
+                  "ring-2 ring-foreground ring-offset-2",
+              )}
+            >
+              <Tag className={warningTag}>
+                {t("counters.trialWithoutShift", {
+                  count: summary.trialWithoutShift.length,
+                })}
+              </Tag>
+            </button>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -863,13 +925,22 @@ export function Board({
                   {(shift: BoardShift, slots: string[] | null) => (
                     <div
                       style={lineSpan(slots)}
+                      data-pointed-out={
+                        pointedOut && shiftHas(shift, pointedOut)
+                          ? ""
+                          : undefined
+                      }
                       className={cn(
                         card,
-                        "p-2",
+                        "p-2 transition-opacity",
                         slots
                           ? "grid grid-rows-subgrid"
                           : "flex flex-col gap-2",
                         { "opacity-60": shift.cancelled },
+                        pointedOut &&
+                          (shiftHas(shift, pointedOut)
+                            ? "ring-2 ring-foreground"
+                            : "opacity-30"),
                       )}
                     >
                       <div

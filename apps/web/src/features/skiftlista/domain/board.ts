@@ -215,6 +215,19 @@ export function mergeCourseWarnings(warnings: ShiftWarning[]): ShiftWarning[] {
   return result
 }
 
+/** What a counter at the top of the board counts, so a click can point it out. */
+export type BoardFocus = "problems" | "warnings" | "free"
+
+/** Whether a shift has what the counter counts. */
+export function shiftHas(shift: BoardShift, focus: BoardFocus): boolean {
+  if (focus === "free") return !shift.cancelled && shift.places.some(isFree)
+  const severity = focus === "problems" ? "problem" : "warning"
+  return [
+    ...shift.warnings,
+    ...shift.places.flatMap(place => place.placements.flatMap(p => p.warnings)),
+  ].some(w => w.severity === severity)
+}
+
 export type BoardSummary = {
   problems: number
   warnings: number
