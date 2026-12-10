@@ -904,7 +904,9 @@
       "problems": "{count, plural, one {# problem} other {# problems}}",
       "warnings": "{count, plural, one {# warning} other {# warnings}}",
       "free": "{count} open",
-      "trialWithoutShift": "{count} on trial without a shift"
+      "trialWithoutShift": "{count} on trial without a shift",
+      "pointOut": "Show which shifts",
+      "showInPool": "Show people on trial in the list"
     },
     "actions": {
       "copyPrevious": "Copy previous week",

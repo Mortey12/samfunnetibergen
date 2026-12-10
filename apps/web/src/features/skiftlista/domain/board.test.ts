@@ -20,6 +20,7 @@ import {
   placeSlots,
   rankByDay,
   rankPool,
+  shiftHas,
   shiftStatus,
   summarize,
   timeOnShift,
@@ -313,6 +314,20 @@ describe("absentOn", () => {
   it("names the absent holders of a place", () => {
     expect(absentOn(WEEK.shifts[2].places[1])).toEqual(["Eira H. (syk)"])
     expect(absentOn(WEEK.shifts[2].places[0])).toEqual([])
+  })
+})
+
+describe("shiftHas", () => {
+  it("finds the shifts a counter counts", () => {
+    const [evening, day, uncovered] = WEEK.shifts
+    expect(shiftHas(uncovered, "problems")).toBe(true)
+    expect(shiftHas(day, "problems")).toBe(false)
+    expect(shiftHas(uncovered, "warnings")).toBe(false)
+    // An empty place and a place whose holder is off sick are both free.
+    expect(shiftHas(evening, "free")).toBe(true)
+    expect(shiftHas(uncovered, "free")).toBe(true)
+    expect(shiftHas(day, "free")).toBe(false)
+    expect(shiftHas({ ...evening, cancelled: true }, "free")).toBe(false)
   })
 })
 

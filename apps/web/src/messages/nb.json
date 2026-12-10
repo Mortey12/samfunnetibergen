@@ -901,7 +901,9 @@
       "problems": "{count, plural, one {# problem} other {# problemer}}",
       "warnings": "{count, plural, one {# advarsel} other {# advarsler}}",
       "free": "{count} ledige",
-      "trialWithoutShift": "{count} på prøve uten skift"
+      "trialWithoutShift": "{count} på prøve uten skift",
+      "pointOut": "Vis hvilke skift",
+      "showInPool": "Vis folk på prøve i lista"
     },
     "actions": {
       "copyPrevious": "Kopier forrige uke",
